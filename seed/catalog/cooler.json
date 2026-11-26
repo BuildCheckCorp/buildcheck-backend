@@ -1,0 +1,109 @@
+[
+  {
+    "brand": "Noctua",
+    "model": "NH-L9i",
+    "mpn": "NH-L9i",
+    "specs": {"supported_sockets": ["LGA1200", "LGA115x"], "height_mm": 37, "type": "air"},
+    "offers": [
+      {"store": "dns", "price": 5499, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=NH-L9i"},
+      {"store": "ozon", "price": 5290, "in_stock": true, "url": "https://www.ozon.ru/search/?text=NH-L9i", "seller": "OZON"}
+    ]
+  },
+  {
+    "brand": "Noctua",
+    "model": "NH-L9i-17xx",
+    "mpn": "NH-L9i-17xx",
+    "specs": {"supported_sockets": ["LGA1700", "LGA1851"], "height_mm": 37, "type": "air"},
+    "offers": [
+      {"store": "dns", "price": 5999, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=NH-L9i-17xx"},
+      {"store": "citilink", "price": 6190, "in_stock": true, "url": "https://www.citilink.ru/search/?text=NH-L9i-17xx"},
+      {"store": "ozon", "price": 5790, "in_stock": true, "url": "https://www.ozon.ru/search/?text=NH-L9i-17xx", "seller": "OZON"}
+    ]
+  },
+  {
+    "brand": "Noctua",
+    "model": "NH-L9a-AM5",
+    "mpn": "NH-L9a-AM5",
+    "specs": {"supported_sockets": ["AM5"], "height_mm": 37, "type": "air"},
+    "offers": [
+      {"store": "dns", "price": 5999, "in_stock": false, "url": "https://www.dns-shop.ru/search/?q=NH-L9a-AM5"},
+      {"store": "citilink", "price": 6190, "in_stock": true, "url": "https://www.citilink.ru/search/?text=NH-L9a-AM5"}
+    ]
+  },
+  {
+    "brand": "DeepCool",
+    "model": "AK400",
+    "mpn": "R-AK400-BKNNMN-G-1",
+    "specs": {"supported_sockets": ["LGA1851", "LGA1700", "LGA1200", "LGA115x", "AM5", "AM4"], "height_mm": 155, "type": "air", "tdp_rating": 220},
+    "offers": [
+      {"store": "dns", "price": 2999, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=R-AK400-BKNNMN-G-1"},
+      {"store": "citilink", "price": 3090, "in_stock": true, "url": "https://www.citilink.ru/search/?text=R-AK400-BKNNMN-G-1"},
+      {"store": "ozon", "price": 2890, "in_stock": true, "url": "https://www.ozon.ru/search/?text=R-AK400-BKNNMN-G-1", "seller": "OZON"}
+    ]
+  },
+  {
+    "brand": "Arctic",
+    "model": "Freezer 36 Black",
+    "mpn": "ACFRE00123A",
+    "specs": {"supported_sockets": ["LGA1851", "LGA1700", "AM5", "AM4"], "height_mm": 159, "type": "air", "tdp_rating": 220},
+    "offers": [
+      {"store": "dns", "price": 3499, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=ACFRE00123A"},
+      {"store": "citilink", "price": 3590, "in_stock": true, "url": "https://www.citilink.ru/search/?text=ACFRE00123A"},
+      {"store": "ozon", "price": 3350, "in_stock": true, "url": "https://www.ozon.ru/search/?text=ACFRE00123A", "seller": "OZON"}
+    ]
+  },
+  {
+    "brand": "DeepCool",
+    "model": "AK620",
+    "mpn": "R-AK620-BKNNMT-G",
+    "specs": {"supported_sockets": ["LGA1851", "LGA1700", "LGA1200", "LGA115x", "AM5", "AM4"], "height_mm": 160, "type": "air", "tdp_rating": 260},
+    "offers": [
+      {"store": "dns", "price": 5499, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=R-AK620-BKNNMT-G"},
+      {"store": "citilink", "price": 5690, "in_stock": false, "url": "https://www.citilink.ru/search/?text=R-AK620-BKNNMT-G"},
+      {"store": "ozon", "price": 5290, "in_stock": true, "url": "https://www.ozon.ru/search/?text=R-AK620-BKNNMT-G", "seller": "OZON"}
+    ]
+  },
+  {
+    "brand": "Noctua",
+    "model": "NH-D15 G2",
+    "mpn": "NH-D15 G2",
+    "specs": {"supported_sockets": ["AM5", "AM4", "LGA1851", "LGA1700", "LGA1200", "LGA115x"], "height_mm": 168, "type": "air"},
+    "offers": [
+      {"store": "dns", "price": 14999, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=NH-D15%20G2"},
+      {"store": "citilink", "price": 15490, "in_stock": true, "url": "https://www.citilink.ru/search/?text=NH-D15%20G2"},
+      {"store": "ozon", "price": 14590, "in_stock": true, "url": "https://www.ozon.ru/search/?text=NH-D15%20G2", "seller": "OZON"}
+    ]
+  },
+  {
+    "brand": "be quiet!",
+    "model": "Dark Rock Pro 5",
+    "mpn": "BK036",
+    "specs": {"supported_sockets": ["LGA1851", "LGA1700", "LGA1200", "LGA115x", "AM5", "AM4"], "height_mm": 168, "type": "air", "tdp_rating": 270},
+    "offers": [
+      {"store": "dns", "price": 10999, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=BK036"},
+      {"store": "citilink", "price": 11290, "in_stock": true, "url": "https://www.citilink.ru/search/?text=BK036"},
+      {"store": "ozon", "price": 10690, "in_stock": true, "url": "https://www.ozon.ru/search/?text=BK036", "seller": "OZON"}
+    ]
+  },
+  {
+    "brand": "DeepCool",
+    "model": "LS520S ZERO DARK 240",
+    "mpn": "R-LS520-BKNNMM-G-1",
+    "specs": {"supported_sockets": ["LGA1851", "LGA1700", "LGA1200", "LGA115x", "AM5", "AM4"], "height_mm": 55, "type": "aio", "radiator_mm": 240},
+    "offers": [
+      {"store": "dns", "price": 7499, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=R-LS520-BKNNMM-G-1"},
+      {"store": "citilink", "price": 7690, "in_stock": true, "url": "https://www.citilink.ru/search/?text=R-LS520-BKNNMM-G-1"},
+      {"store": "ozon", "price": 7290, "in_stock": true, "url": "https://www.ozon.ru/search/?text=R-LS520-BKNNMM-G-1", "seller": "OZON"}
+    ]
+  },
+  {
+    "brand": "Arctic",
+    "model": "Liquid Freezer III Pro 360",
+    "mpn": "ACFRE00180A",
+    "specs": {"supported_sockets": ["LGA1851", "LGA1700", "AM5", "AM4"], "height_mm": 68, "type": "aio", "radiator_mm": 360},
+    "offers": [
+      {"store": "citilink", "price": 12290, "in_stock": true, "url": "https://www.citilink.ru/search/?text=ACFRE00180A"},
+      {"store": "ozon", "price": 11790, "in_stock": true, "url": "https://www.ozon.ru/search/?text=ACFRE00180A", "seller": "OZON"}
+    ]
+  }
+]

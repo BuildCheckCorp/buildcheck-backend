@@ -172,13 +172,16 @@ def seed_reference_builds(db: Session, owner_id: int) -> int:
     return created
 
 
-def run(db: Session) -> None:
+def run(db: Session, with_demo: bool | None = None) -> None:
+    """Bootstrap the database. `with_demo` overrides the SEED_ON_START setting."""
     settings = get_settings()
+    if with_demo is None:
+        with_demo = settings.seed_on_start
     ensure_categories(db)
     created_rules = ensure_rules(db)
     admin = UserService(db).ensure_admin(settings.admin_email, settings.admin_password)
     log.info("rules: %d new; admin account: %s", created_rules, admin.email)
-    if not settings.seed_on_start:
+    if not with_demo:
         log.info("SEED_ON_START is off, demo catalogue skipped")
         return
     ensure_trusted_sellers(db)

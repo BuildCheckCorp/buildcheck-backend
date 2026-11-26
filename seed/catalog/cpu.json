@@ -1,0 +1,154 @@
+[
+  {
+    "brand": "AMD",
+    "model": "Ryzen 5 7600X",
+    "mpn": "100-100000593WOF",
+    "specs": {"socket": "AM5", "tdp": 105, "mem_type": ["DDR5"], "cores": 6, "threads": 12, "max_power": 142, "igpu": true, "generation": "Ryzen 7000", "cooler_included": false},
+    "offers": [
+      {"store": "dns", "price": 18499, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=100-100000593WOF"},
+      {"store": "citilink", "price": 18990, "in_stock": true, "url": "https://www.citilink.ru/search/?text=100-100000593WOF"},
+      {"store": "ozon", "price": 17890, "in_stock": true, "url": "https://www.ozon.ru/search/?text=100-100000593WOF", "seller": "OZON"}
+    ]
+  },
+  {
+    "brand": "AMD",
+    "model": "Ryzen 5 7600 BOX",
+    "mpn": "100-100001015BOX",
+    "specs": {"socket": "AM5", "tdp": 65, "mem_type": ["DDR5"], "cores": 6, "threads": 12, "max_power": 88, "igpu": true, "generation": "Ryzen 7000", "cooler_included": true},
+    "offers": [
+      {"store": "dns", "price": 16899, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=100-100001015BOX"},
+      {"store": "citilink", "price": 17390, "in_stock": false, "url": "https://www.citilink.ru/search/?text=100-100001015BOX"},
+      {"store": "ozon", "price": 16450, "in_stock": true, "url": "https://www.ozon.ru/search/?text=100-100001015BOX", "seller": "OZON"}
+    ]
+  },
+  {
+    "brand": "AMD",
+    "model": "Ryzen 7 7800X3D",
+    "mpn": "100-100000910WOF",
+    "specs": {"socket": "AM5", "tdp": 120, "mem_type": ["DDR5"], "cores": 8, "threads": 16, "max_power": 162, "igpu": true, "generation": "Ryzen 7000", "cooler_included": false},
+    "offers": [
+      {"store": "dns", "price": 38499, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=100-100000910WOF"},
+      {"store": "citilink", "price": 39490, "in_stock": true, "url": "https://www.citilink.ru/search/?text=100-100000910WOF"},
+      {"store": "ozon", "price": 37290, "in_stock": true, "url": "https://www.ozon.ru/search/?text=100-100000910WOF", "seller": "OZON"}
+    ]
+  },
+  {
+    "brand": "AMD",
+    "model": "Ryzen 5 9600X",
+    "mpn": "100-100001405WOF",
+    "specs": {"socket": "AM5", "tdp": 65, "mem_type": ["DDR5"], "cores": 6, "threads": 12, "max_power": 88, "igpu": true, "generation": "Ryzen 9000", "cooler_included": false},
+    "offers": [
+      {"store": "dns", "price": 21499, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=100-100001405WOF"},
+      {"store": "citilink", "price": 21990, "in_stock": true, "url": "https://www.citilink.ru/search/?text=100-100001405WOF"},
+      {"store": "ozon", "price": 20790, "in_stock": true, "url": "https://www.ozon.ru/search/?text=100-100001405WOF", "seller": "OZON"}
+    ]
+  },
+  {
+    "brand": "AMD",
+    "model": "Ryzen 7 9800X3D",
+    "mpn": "100-100001084WOF",
+    "specs": {"socket": "AM5", "tdp": 120, "mem_type": ["DDR5"], "cores": 8, "threads": 16, "max_power": 162, "igpu": true, "generation": "Ryzen 9000", "cooler_included": false},
+    "offers": [
+      {"store": "dns", "price": 49999, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=100-100001084WOF"},
+      {"store": "citilink", "price": 51490, "in_stock": true, "url": "https://www.citilink.ru/search/?text=100-100001084WOF"},
+      {"store": "ozon", "price": 48690, "in_stock": false, "url": "https://www.ozon.ru/search/?text=100-100001084WOF", "seller": "OZON"}
+    ]
+  },
+  {
+    "brand": "AMD",
+    "model": "Ryzen 9 9950X",
+    "mpn": "100-100001277WOF",
+    "specs": {"socket": "AM5", "tdp": 170, "mem_type": ["DDR5"], "cores": 16, "threads": 32, "max_power": 230, "igpu": true, "generation": "Ryzen 9000", "cooler_included": false},
+    "offers": [
+      {"store": "dns", "price": 59999, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=100-100001277WOF"},
+      {"store": "citilink", "price": 61490, "in_stock": true, "url": "https://www.citilink.ru/search/?text=100-100001277WOF"}
+    ]
+  },
+  {
+    "brand": "AMD",
+    "model": "Ryzen 5 5600 BOX",
+    "mpn": "100-100000927BOX",
+    "specs": {"socket": "AM4", "tdp": 65, "mem_type": ["DDR4"], "cores": 6, "threads": 12, "max_power": 88, "igpu": false, "generation": "Ryzen 5000", "cooler_included": true},
+    "offers": [
+      {"store": "dns", "price": 9899, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=100-100000927BOX"},
+      {"store": "citilink", "price": 10190, "in_stock": true, "url": "https://www.citilink.ru/search/?text=100-100000927BOX"},
+      {"store": "ozon", "price": 9590, "in_stock": true, "url": "https://www.ozon.ru/search/?text=100-100000927BOX", "seller": "OZON"}
+    ]
+  },
+  {
+    "brand": "AMD",
+    "model": "Ryzen 7 5700X3D",
+    "mpn": "100-100001503WOF",
+    "specs": {"socket": "AM4", "tdp": 105, "mem_type": ["DDR4"], "cores": 8, "threads": 16, "max_power": 142, "igpu": false, "generation": "Ryzen 5000", "cooler_included": false},
+    "offers": [
+      {"store": "dns", "price": 19899, "in_stock": false, "url": "https://www.dns-shop.ru/search/?q=100-100001503WOF"},
+      {"store": "citilink", "price": 20490, "in_stock": true, "url": "https://www.citilink.ru/search/?text=100-100001503WOF"},
+      {"store": "ozon", "price": 19290, "in_stock": true, "url": "https://www.ozon.ru/search/?text=100-100001503WOF", "seller": "OZON"}
+    ]
+  },
+  {
+    "brand": "Intel",
+    "model": "Core i5-12400F BOX",
+    "mpn": "BX8071512400F",
+    "specs": {"socket": "LGA1700", "tdp": 65, "mem_type": ["DDR4", "DDR5"], "cores": 6, "threads": 12, "max_power": 117, "igpu": false, "generation": "Core 12th Gen", "cooler_included": true},
+    "offers": [
+      {"store": "dns", "price": 9799, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=BX8071512400F"},
+      {"store": "citilink", "price": 9990, "in_stock": true, "url": "https://www.citilink.ru/search/?text=BX8071512400F"}
+    ]
+  },
+  {
+    "brand": "Intel",
+    "model": "Core i5-13400F BOX",
+    "mpn": "BX8071513400F",
+    "specs": {"socket": "LGA1700", "tdp": 65, "mem_type": ["DDR4", "DDR5"], "cores": 10, "threads": 16, "max_power": 148, "igpu": false, "generation": "Core 13th Gen", "cooler_included": true},
+    "offers": [
+      {"store": "dns", "price": 15899, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=BX8071513400F"},
+      {"store": "citilink", "price": 16290, "in_stock": true, "url": "https://www.citilink.ru/search/?text=BX8071513400F"},
+      {"store": "ozon", "price": 15390, "in_stock": true, "url": "https://www.ozon.ru/search/?text=BX8071513400F", "seller": "OZON"}
+    ]
+  },
+  {
+    "brand": "Intel",
+    "model": "Core i5-14600K BOX",
+    "mpn": "BX8071514600K",
+    "specs": {"socket": "LGA1700", "tdp": 125, "mem_type": ["DDR4", "DDR5"], "cores": 14, "threads": 20, "max_power": 181, "igpu": true, "generation": "Core 14th Gen", "cooler_included": false},
+    "offers": [
+      {"store": "dns", "price": 25899, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=BX8071514600K"},
+      {"store": "citilink", "price": 26490, "in_stock": true, "url": "https://www.citilink.ru/search/?text=BX8071514600K"},
+      {"store": "ozon", "price": 25190, "in_stock": true, "url": "https://www.ozon.ru/search/?text=BX8071514600K", "seller": "Ситилинк"}
+    ]
+  },
+  {
+    "brand": "Intel",
+    "model": "Core i7-14700K BOX",
+    "mpn": "BX8071514700K",
+    "specs": {"socket": "LGA1700", "tdp": 125, "mem_type": ["DDR4", "DDR5"], "cores": 20, "threads": 28, "max_power": 253, "igpu": true, "generation": "Core 14th Gen", "cooler_included": false},
+    "offers": [
+      {"store": "dns", "price": 34999, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=BX8071514700K"},
+      {"store": "citilink", "price": 35990, "in_stock": false, "url": "https://www.citilink.ru/search/?text=BX8071514700K"},
+      {"store": "ozon", "price": 33990, "in_stock": true, "url": "https://www.ozon.ru/search/?text=BX8071514700K", "seller": "OZON"}
+    ]
+  },
+  {
+    "brand": "Intel",
+    "model": "Core Ultra 5 245K BOX",
+    "mpn": "BX80768245K",
+    "specs": {"socket": "LGA1851", "tdp": 125, "mem_type": ["DDR5"], "cores": 14, "threads": 14, "max_power": 159, "igpu": true, "generation": "Core Ultra 200S", "cooler_included": false},
+    "offers": [
+      {"store": "dns", "price": 24999, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=BX80768245K"},
+      {"store": "citilink", "price": 25490, "in_stock": true, "url": "https://www.citilink.ru/search/?text=BX80768245K"},
+      {"store": "ozon", "price": 24290, "in_stock": true, "url": "https://www.ozon.ru/search/?text=BX80768245K", "seller": "OZON"}
+    ]
+  },
+  {
+    "brand": "Intel",
+    "model": "Core Ultra 7 265K BOX",
+    "mpn": "BX80768265K",
+    "specs": {"socket": "LGA1851", "tdp": 125, "mem_type": ["DDR5"], "cores": 20, "threads": 20, "max_power": 250, "igpu": true, "generation": "Core Ultra 200S", "cooler_included": false},
+    "offers": [
+      {"store": "dns", "price": 34499, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=BX80768265K"},
+      {"store": "citilink", "price": 35290, "in_stock": true, "url": "https://www.citilink.ru/search/?text=BX80768265K"},
+      {"store": "ozon", "price": 33590, "in_stock": true, "url": "https://www.ozon.ru/search/?text=BX80768265K", "seller": "OZON"}
+    ]
+  }
+]

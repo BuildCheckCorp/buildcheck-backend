@@ -1,0 +1,115 @@
+[
+  {
+    "slug": "ok-am5-gaming",
+    "name": "Игровая сборка на AM5",
+    "description": "A complete Ryzen 9000 / DDR5 gaming build on an X870 board that passes every rule with zero errors and zero warnings.",
+    "items": [
+      {"mpn": "100-100001084WOF", "qty": 1},
+      {"mpn": "MAG X870 TOMAHAWK WIFI", "qty": 1},
+      {"mpn": "CMK32GX5M2B6000C30", "qty": 1},
+      {"mpn": "G5070-12V2C", "qty": 1},
+      {"mpn": "BN343", "qty": 1},
+      {"mpn": "ACFRE00123A", "qty": 1},
+      {"mpn": "G99.LAN216RX.00", "qty": 1},
+      {"mpn": "MZ-V9P2T0BW", "qty": 1}
+    ],
+    "expected": {
+      "compatible": true,
+      "issues": []
+    }
+  },
+  {
+    "slug": "ok-intel-arrow-lake",
+    "name": "Сборка на Intel Core Ultra",
+    "description": "A complete Core Ultra 200S / Z890 build with a Radeon GPU, an NVMe and a SATA drive that passes every rule with zero errors and zero warnings.",
+    "items": [
+      {"mpn": "BX80768265K", "qty": 1},
+      {"mpn": "MAG Z890 TOMAHAWK WIFI", "qty": 1},
+      {"mpn": "F5-6000J3038F16GX2-TZ5NR", "qty": 1},
+      {"mpn": "11330-02-20G", "qty": 1},
+      {"mpn": "CP-9020270-EU", "qty": 1},
+      {"mpn": "BK036", "qty": 1},
+      {"mpn": "R-CH560-BKAPE4-G-1", "qty": 1},
+      {"mpn": "WDS100T2X0E", "qty": 1},
+      {"mpn": "MZ-77E1T0BW", "qty": 1}
+    ],
+    "expected": {
+      "compatible": true,
+      "issues": []
+    }
+  },
+  {
+    "slug": "bad-platform-mix",
+    "name": "Несовместимая платформа: AM5-процессор на AM4-плате",
+    "description": "An AM5 / DDR5 CPU on an AM4 / DDR4 board with a DDR5 kit mixed into a DDR4 four-stick kit, demonstrating socket, memory-type and slot-count errors.",
+    "items": [
+      {"mpn": "100-100000910WOF", "qty": 1},
+      {"mpn": "MAG B550 TOMAHAWK", "qty": 1},
+      {"mpn": "CMK32GX5M2B6000C30", "qty": 1},
+      {"mpn": "F4-3200C16Q-32GVKB", "qty": 1},
+      {"mpn": "RTX 4060 VENTUS 2X BLACK 8G OC", "qty": 1},
+      {"mpn": "306-7ZP2B11-CE0", "qty": 1},
+      {"mpn": "R-AK400-BKNNMN-G-1", "qty": 1},
+      {"mpn": "BGW37", "qty": 1},
+      {"mpn": "CT1000P3PSSD8", "qty": 1}
+    ],
+    "expected": {
+      "compatible": false,
+      "issues": [
+        {"code": "cpu_mb_socket", "severity": "error", "components": ["100-100000910WOF", "MAG B550 TOMAHAWK"]},
+        {"code": "cpu_mb_mem_type", "severity": "error", "components": ["100-100000910WOF", "MAG B550 TOMAHAWK"]},
+        {"code": "ram_mb_type", "severity": "error", "components": ["CMK32GX5M2B6000C30", "MAG B550 TOMAHAWK"]},
+        {"code": "ram_slots", "severity": "error", "components": ["CMK32GX5M2B6000C30", "F4-3200C16Q-32GVKB", "MAG B550 TOMAHAWK"]}
+      ]
+    }
+  },
+  {
+    "slug": "bad-sff-overflow",
+    "name": "Слишком крупные комплектующие для компактного корпуса",
+    "description": "Full-size ATX parts forced into a Mini-ITX SFX-only slim case, demonstrating board form factor, GPU length, cooler height and PSU form factor errors.",
+    "items": [
+      {"mpn": "100-100000910WOF", "qty": 1},
+      {"mpn": "MAG B650 TOMAHAWK WIFI", "qty": 1},
+      {"mpn": "CMK32GX5M2B6000C30", "qty": 1},
+      {"mpn": "ROG-STRIX-RTX4090-O24G-GAMING", "qty": 1},
+      {"mpn": "CP-9020271-EU", "qty": 1},
+      {"mpn": "NH-D15 G2", "qty": 1},
+      {"mpn": "FD-C-RID1N-11", "qty": 1},
+      {"mpn": "MZ-V9P1T0BW", "qty": 1}
+    ],
+    "expected": {
+      "compatible": false,
+      "issues": [
+        {"code": "mb_case_form_factor", "severity": "error", "components": ["MAG B650 TOMAHAWK WIFI", "FD-C-RID1N-11"]},
+        {"code": "gpu_case_length", "severity": "error", "components": ["ROG-STRIX-RTX4090-O24G-GAMING", "FD-C-RID1N-11"]},
+        {"code": "cooler_case_height", "severity": "error", "components": ["NH-D15 G2", "FD-C-RID1N-11"]},
+        {"code": "psu_case_form_factor", "severity": "error", "components": ["CP-9020271-EU", "FD-C-RID1N-11"]}
+      ]
+    }
+  },
+  {
+    "slug": "bad-power-and-storage",
+    "name": "Слабый блок питания, неподходящий кулер и лишние SSD",
+    "description": "An RTX 4090 on a 650 W PSU without a 12V-2x6 cable, an LGA1200-only cooler on an LGA1700 CPU and three M.2 drives on a two-slot board.",
+    "items": [
+      {"mpn": "BX8071513400F", "qty": 1},
+      {"mpn": "PRO B760M-A DDR4 II", "qty": 1},
+      {"mpn": "CMK16GX4M2B3200C16", "qty": 1},
+      {"mpn": "GV-N4090GAMING OC-24GD", "qty": 1},
+      {"mpn": "306-7ZP2B11-CE0", "qty": 1},
+      {"mpn": "NH-L9i", "qty": 1},
+      {"mpn": "CC-H51FB-01", "qty": 1},
+      {"mpn": "MZ-V9P1T0BW", "qty": 2},
+      {"mpn": "SNV3S/1000G", "qty": 1}
+    ],
+    "expected": {
+      "compatible": false,
+      "issues": [
+        {"code": "cooler_cpu_socket", "severity": "error", "components": ["NH-L9i", "BX8071513400F"]},
+        {"code": "psu_wattage", "severity": "error", "components": ["306-7ZP2B11-CE0", "BX8071513400F", "GV-N4090GAMING OC-24GD"]},
+        {"code": "storage_m2_slots", "severity": "error", "components": ["MZ-V9P1T0BW", "SNV3S/1000G", "PRO B760M-A DDR4 II"]},
+        {"code": "gpu_power_connector", "severity": "warning", "components": ["GV-N4090GAMING OC-24GD", "306-7ZP2B11-CE0"]}
+      ]
+    }
+  }
+]

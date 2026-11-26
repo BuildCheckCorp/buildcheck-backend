@@ -1,0 +1,121 @@
+[
+  {
+    "brand": "MSI",
+    "model": "MAG B650 TOMAHAWK WIFI",
+    "mpn": "MAG B650 TOMAHAWK WIFI",
+    "specs": {"socket": "AM5", "form_factor": "ATX", "mem_type": "DDR5", "mem_slots": 4, "max_mem": 256, "chipset": "B650", "m2_slots": 3, "sata_ports": 6, "max_mem_speed": 7600, "bios_update_for": ["Ryzen 9000"]},
+    "offers": [
+      {"store": "dns", "price": 21999, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=MAG%20B650%20TOMAHAWK%20WIFI"},
+      {"store": "citilink", "price": 22490, "in_stock": true, "url": "https://www.citilink.ru/search/?text=MAG%20B650%20TOMAHAWK%20WIFI"},
+      {"store": "ozon", "price": 21290, "in_stock": true, "url": "https://www.ozon.ru/search/?text=MAG%20B650%20TOMAHAWK%20WIFI", "seller": "MSI Official Store"}
+    ]
+  },
+  {
+    "brand": "MSI",
+    "model": "MAG X870 TOMAHAWK WIFI",
+    "mpn": "MAG X870 TOMAHAWK WIFI",
+    "specs": {"socket": "AM5", "form_factor": "ATX", "mem_type": "DDR5", "mem_slots": 4, "max_mem": 256, "chipset": "X870", "m2_slots": 4, "sata_ports": 4, "max_mem_speed": 8400, "bios_update_for": []},
+    "offers": [
+      {"store": "dns", "price": 29999, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=MAG%20X870%20TOMAHAWK%20WIFI"},
+      {"store": "citilink", "price": 30790, "in_stock": true, "url": "https://www.citilink.ru/search/?text=MAG%20X870%20TOMAHAWK%20WIFI"},
+      {"store": "ozon", "price": 29190, "in_stock": true, "url": "https://www.ozon.ru/search/?text=MAG%20X870%20TOMAHAWK%20WIFI", "seller": "MSI Official Store"}
+    ]
+  },
+  {
+    "brand": "MSI",
+    "model": "PRO B650M-A WIFI",
+    "mpn": "PRO B650M-A WIFI",
+    "specs": {"socket": "AM5", "form_factor": "mATX", "mem_type": "DDR5", "mem_slots": 4, "max_mem": 256, "chipset": "B650", "m2_slots": 2, "sata_ports": 4, "max_mem_speed": 7200, "bios_update_for": ["Ryzen 9000"]},
+    "offers": [
+      {"store": "dns", "price": 14999, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=PRO%20B650M-A%20WIFI"},
+      {"store": "citilink", "price": 15390, "in_stock": true, "url": "https://www.citilink.ru/search/?text=PRO%20B650M-A%20WIFI"},
+      {"store": "ozon", "price": 14490, "in_stock": false, "url": "https://www.ozon.ru/search/?text=PRO%20B650M-A%20WIFI", "seller": "MSI Official Store"}
+    ]
+  },
+  {
+    "brand": "MSI",
+    "model": "MPG B650I EDGE WIFI",
+    "mpn": "MPG B650I EDGE WIFI",
+    "specs": {"socket": "AM5", "form_factor": "Mini-ITX", "mem_type": "DDR5", "mem_slots": 2, "max_mem": 128, "chipset": "B650", "m2_slots": 2, "sata_ports": 4, "max_mem_speed": 7200, "bios_update_for": ["Ryzen 9000"]},
+    "offers": [
+      {"store": "dns", "price": 24999, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=MPG%20B650I%20EDGE%20WIFI"},
+      {"store": "ozon", "price": 24190, "in_stock": true, "url": "https://www.ozon.ru/search/?text=MPG%20B650I%20EDGE%20WIFI", "seller": "MSI Official Store"}
+    ]
+  },
+  {
+    "brand": "MSI",
+    "model": "MAG B550 TOMAHAWK",
+    "mpn": "MAG B550 TOMAHAWK",
+    "specs": {"socket": "AM4", "form_factor": "ATX", "mem_type": "DDR4", "mem_slots": 4, "max_mem": 128, "chipset": "B550", "m2_slots": 2, "sata_ports": 6, "max_mem_speed": 5100, "bios_update_for": []},
+    "offers": [
+      {"store": "dns", "price": 13899, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=MAG%20B550%20TOMAHAWK"},
+      {"store": "citilink", "price": 14290, "in_stock": true, "url": "https://www.citilink.ru/search/?text=MAG%20B550%20TOMAHAWK"},
+      {"store": "ozon", "price": 13490, "in_stock": true, "url": "https://www.ozon.ru/search/?text=MAG%20B550%20TOMAHAWK", "seller": "OZON"}
+    ]
+  },
+  {
+    "brand": "MSI",
+    "model": "B550M PRO-VDH WIFI",
+    "mpn": "B550M PRO-VDH WIFI",
+    "specs": {"socket": "AM4", "form_factor": "mATX", "mem_type": "DDR4", "mem_slots": 4, "max_mem": 128, "chipset": "B550", "m2_slots": 2, "sata_ports": 4, "max_mem_speed": 4400, "bios_update_for": []},
+    "offers": [
+      {"store": "dns", "price": 9899, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=B550M%20PRO-VDH%20WIFI"},
+      {"store": "citilink", "price": 10190, "in_stock": false, "url": "https://www.citilink.ru/search/?text=B550M%20PRO-VDH%20WIFI"},
+      {"store": "ozon", "price": 9590, "in_stock": true, "url": "https://www.ozon.ru/search/?text=B550M%20PRO-VDH%20WIFI", "seller": "OZON"}
+    ]
+  },
+  {
+    "brand": "MSI",
+    "model": "PRO B760M-A DDR4 II",
+    "mpn": "PRO B760M-A DDR4 II",
+    "specs": {"socket": "LGA1700", "form_factor": "mATX", "mem_type": "DDR4", "mem_slots": 4, "max_mem": 128, "chipset": "B760", "m2_slots": 2, "sata_ports": 4, "max_mem_speed": 5333, "bios_update_for": []},
+    "offers": [
+      {"store": "dns", "price": 11499, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=PRO%20B760M-A%20DDR4%20II"},
+      {"store": "citilink", "price": 11790, "in_stock": true, "url": "https://www.citilink.ru/search/?text=PRO%20B760M-A%20DDR4%20II"},
+      {"store": "ozon", "price": 11190, "in_stock": true, "url": "https://www.ozon.ru/search/?text=PRO%20B760M-A%20DDR4%20II", "seller": "MSI Official Store"}
+    ]
+  },
+  {
+    "brand": "MSI",
+    "model": "PRO B660M-A WIFI DDR4",
+    "mpn": "PRO B660M-A WIFI DDR4",
+    "specs": {"socket": "LGA1700", "form_factor": "mATX", "mem_type": "DDR4", "mem_slots": 4, "max_mem": 128, "chipset": "B660", "m2_slots": 2, "sata_ports": 4, "max_mem_speed": 5333, "bios_update_for": ["Core 13th Gen", "Core 14th Gen"]},
+    "offers": [
+      {"store": "dns", "price": 10499, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=PRO%20B660M-A%20WIFI%20DDR4"},
+      {"store": "citilink", "price": 10790, "in_stock": true, "url": "https://www.citilink.ru/search/?text=PRO%20B660M-A%20WIFI%20DDR4"}
+    ]
+  },
+  {
+    "brand": "MSI",
+    "model": "PRO Z790-A WIFI",
+    "mpn": "PRO Z790-A WIFI",
+    "specs": {"socket": "LGA1700", "form_factor": "ATX", "mem_type": "DDR5", "mem_slots": 4, "max_mem": 256, "chipset": "Z790", "m2_slots": 4, "sata_ports": 6, "max_mem_speed": 7200, "bios_update_for": ["Core 14th Gen"]},
+    "offers": [
+      {"store": "dns", "price": 22999, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=PRO%20Z790-A%20WIFI"},
+      {"store": "citilink", "price": 23490, "in_stock": true, "url": "https://www.citilink.ru/search/?text=PRO%20Z790-A%20WIFI"},
+      {"store": "ozon", "price": 22390, "in_stock": true, "url": "https://www.ozon.ru/search/?text=PRO%20Z790-A%20WIFI", "seller": "MSI Official Store"}
+    ]
+  },
+  {
+    "brand": "MSI",
+    "model": "MAG Z890 TOMAHAWK WIFI",
+    "mpn": "MAG Z890 TOMAHAWK WIFI",
+    "specs": {"socket": "LGA1851", "form_factor": "ATX", "mem_type": "DDR5", "mem_slots": 4, "max_mem": 256, "chipset": "Z890", "m2_slots": 4, "sata_ports": 4, "max_mem_speed": 9200, "bios_update_for": []},
+    "offers": [
+      {"store": "dns", "price": 32999, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=MAG%20Z890%20TOMAHAWK%20WIFI"},
+      {"store": "citilink", "price": 33790, "in_stock": true, "url": "https://www.citilink.ru/search/?text=MAG%20Z890%20TOMAHAWK%20WIFI"},
+      {"store": "ozon", "price": 32190, "in_stock": true, "url": "https://www.ozon.ru/search/?text=MAG%20Z890%20TOMAHAWK%20WIFI", "seller": "MSI Official Store"}
+    ]
+  },
+  {
+    "brand": "MSI",
+    "model": "PRO B860M-A WIFI",
+    "mpn": "PRO B860M-A WIFI",
+    "specs": {"socket": "LGA1851", "form_factor": "mATX", "mem_type": "DDR5", "mem_slots": 4, "max_mem": 256, "chipset": "B860", "m2_slots": 3, "sata_ports": 4, "max_mem_speed": 8800, "bios_update_for": []},
+    "offers": [
+      {"store": "dns", "price": 17999, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=PRO%20B860M-A%20WIFI"},
+      {"store": "citilink", "price": 18490, "in_stock": true, "url": "https://www.citilink.ru/search/?text=PRO%20B860M-A%20WIFI"},
+      {"store": "ozon", "price": 17490, "in_stock": true, "url": "https://www.ozon.ru/search/?text=PRO%20B860M-A%20WIFI", "seller": "OZON"}
+    ]
+  }
+]

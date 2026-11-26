@@ -1,0 +1,100 @@
+[
+  {
+    "brand": "Lian Li",
+    "model": "LANCOOL 216 RGB Black",
+    "mpn": "G99.LAN216RX.00",
+    "specs": {"supported_mb_form_factors": ["E-ATX", "ATX", "mATX", "Mini-ITX"], "max_gpu_length_mm": 392, "max_cooler_height_mm": 180, "psu_form_factor": ["ATX"], "supported_radiators_mm": [240, 280, 360], "drive_bays_25": 6, "psu_included": false},
+    "offers": [
+      {"store": "dns", "price": 9499, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=G99.LAN216RX.00"},
+      {"store": "citilink", "price": 9790, "in_stock": true, "url": "https://www.citilink.ru/search/?text=G99.LAN216RX.00"},
+      {"store": "ozon", "price": 9190, "in_stock": true, "url": "https://www.ozon.ru/search/?text=G99.LAN216RX.00", "seller": "OZON"}
+    ]
+  },
+  {
+    "brand": "DeepCool",
+    "model": "CH560",
+    "mpn": "R-CH560-BKAPE4-G-1",
+    "specs": {"supported_mb_form_factors": ["E-ATX", "ATX", "mATX", "Mini-ITX"], "max_gpu_length_mm": 380, "max_cooler_height_mm": 175, "psu_form_factor": ["ATX"], "supported_radiators_mm": [120, 140, 240, 280, 360], "drive_bays_25": 3, "psu_included": false},
+    "offers": [
+      {"store": "dns", "price": 8999, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=R-CH560-BKAPE4-G-1"},
+      {"store": "citilink", "price": 9290, "in_stock": true, "url": "https://www.citilink.ru/search/?text=R-CH560-BKAPE4-G-1"},
+      {"store": "ozon", "price": 8690, "in_stock": true, "url": "https://www.ozon.ru/search/?text=R-CH560-BKAPE4-G-1", "seller": "OZON"}
+    ]
+  },
+  {
+    "brand": "be quiet!",
+    "model": "Pure Base 500DX Black",
+    "mpn": "BGW37",
+    "specs": {"supported_mb_form_factors": ["ATX", "mATX", "Mini-ITX"], "max_gpu_length_mm": 369, "max_cooler_height_mm": 190, "psu_form_factor": ["ATX"], "supported_radiators_mm": [120, 140, 240, 280, 360], "psu_included": false},
+    "offers": [
+      {"store": "dns", "price": 10499, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=BGW37"},
+      {"store": "citilink", "price": 10790, "in_stock": false, "url": "https://www.citilink.ru/search/?text=BGW37"},
+      {"store": "ozon", "price": 10190, "in_stock": true, "url": "https://www.ozon.ru/search/?text=BGW37", "seller": "OZON"}
+    ]
+  },
+  {
+    "brand": "NZXT",
+    "model": "H5 Flow (2022) Black",
+    "mpn": "CC-H51FB-01",
+    "specs": {"supported_mb_form_factors": ["ATX", "mATX", "Mini-ITX"], "max_gpu_length_mm": 365, "max_cooler_height_mm": 165, "psu_form_factor": ["ATX"], "supported_radiators_mm": [120, 140, 240, 280], "drive_bays_25": 2, "psu_included": false},
+    "offers": [
+      {"store": "dns", "price": 8499, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=CC-H51FB-01"},
+      {"store": "citilink", "price": 8790, "in_stock": true, "url": "https://www.citilink.ru/search/?text=CC-H51FB-01"},
+      {"store": "ozon", "price": 8190, "in_stock": true, "url": "https://www.ozon.ru/search/?text=CC-H51FB-01", "seller": "OZON"}
+    ]
+  },
+  {
+    "brand": "Fractal Design",
+    "model": "Meshify 2 Compact Black TG",
+    "mpn": "FD-C-MES2C-01",
+    "specs": {"supported_mb_form_factors": ["ATX", "mATX", "Mini-ITX"], "max_gpu_length_mm": 360, "max_cooler_height_mm": 169, "psu_form_factor": ["ATX"], "supported_radiators_mm": [120, 240, 280, 360], "psu_included": false},
+    "offers": [
+      {"store": "dns", "price": 10999, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=FD-C-MES2C-01"},
+      {"store": "citilink", "price": 11290, "in_stock": true, "url": "https://www.citilink.ru/search/?text=FD-C-MES2C-01"},
+      {"store": "ozon", "price": 10690, "in_stock": true, "url": "https://www.ozon.ru/search/?text=FD-C-MES2C-01", "seller": "OZON"}
+    ]
+  },
+  {
+    "brand": "Lian Li",
+    "model": "O11 Dynamic EVO Black",
+    "mpn": "G99.O11DEX.00",
+    "specs": {"supported_mb_form_factors": ["E-ATX", "ATX", "mATX", "Mini-ITX"], "max_gpu_length_mm": 426, "max_cooler_height_mm": 167, "psu_form_factor": ["ATX"], "supported_radiators_mm": [240, 280, 360], "psu_included": false},
+    "offers": [
+      {"store": "citilink", "price": 17290, "in_stock": true, "url": "https://www.citilink.ru/search/?text=G99.O11DEX.00"},
+      {"store": "ozon", "price": 16790, "in_stock": true, "url": "https://www.ozon.ru/search/?text=G99.O11DEX.00", "seller": "OZON"}
+    ]
+  },
+  {
+    "brand": "Cooler Master",
+    "model": "MasterBox Q300L",
+    "mpn": "MCB-Q300L-KANN-S00",
+    "specs": {"supported_mb_form_factors": ["mATX", "Mini-ITX"], "max_gpu_length_mm": 360, "max_cooler_height_mm": 159, "psu_form_factor": ["ATX"], "supported_radiators_mm": [120, 240], "drive_bays_25": 2, "psu_included": false},
+    "offers": [
+      {"store": "dns", "price": 4999, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=MCB-Q300L-KANN-S00"},
+      {"store": "citilink", "price": 5090, "in_stock": true, "url": "https://www.citilink.ru/search/?text=MCB-Q300L-KANN-S00"},
+      {"store": "ozon", "price": 4790, "in_stock": true, "url": "https://www.ozon.ru/search/?text=MCB-Q300L-KANN-S00", "seller": "OZON"}
+    ]
+  },
+  {
+    "brand": "Cooler Master",
+    "model": "MasterBox NR200P",
+    "mpn": "MCB-NR200P-KGNN-S00",
+    "specs": {"supported_mb_form_factors": ["Mini-ITX"], "max_gpu_length_mm": 330, "max_cooler_height_mm": 155, "psu_form_factor": ["SFX", "SFX-L"], "supported_radiators_mm": [120, 240, 280], "psu_included": false},
+    "offers": [
+      {"store": "dns", "price": 9999, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=MCB-NR200P-KGNN-S00"},
+      {"store": "citilink", "price": 10290, "in_stock": true, "url": "https://www.citilink.ru/search/?text=MCB-NR200P-KGNN-S00"},
+      {"store": "ozon", "price": 9690, "in_stock": false, "url": "https://www.ozon.ru/search/?text=MCB-NR200P-KGNN-S00", "seller": "OZON"}
+    ]
+  },
+  {
+    "brand": "Fractal Design",
+    "model": "Ridge Black",
+    "mpn": "FD-C-RID1N-11",
+    "specs": {"supported_mb_form_factors": ["Mini-ITX"], "max_gpu_length_mm": 335, "max_cooler_height_mm": 70, "psu_form_factor": ["SFX", "SFX-L"], "supported_radiators_mm": [120], "drive_bays_25": 4, "psu_included": false},
+    "offers": [
+      {"store": "dns", "price": 11999, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=FD-C-RID1N-11"},
+      {"store": "citilink", "price": 12390, "in_stock": true, "url": "https://www.citilink.ru/search/?text=FD-C-RID1N-11"},
+      {"store": "ozon", "price": 11590, "in_stock": true, "url": "https://www.ozon.ru/search/?text=FD-C-RID1N-11", "seller": "OZON"}
+    ]
+  }
+]

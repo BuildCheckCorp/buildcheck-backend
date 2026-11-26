@@ -1,0 +1,111 @@
+[
+  {
+    "brand": "Corsair",
+    "model": "Vengeance LPX DDR4-3200 2x8GB CL16",
+    "mpn": "CMK16GX4M2B3200C16",
+    "specs": {"type": "DDR4", "modules": 2, "capacity": 16, "speed": 3200, "height_mm": 34},
+    "offers": [
+      {"store": "dns", "price": 3999, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=CMK16GX4M2B3200C16"},
+      {"store": "citilink", "price": 4090, "in_stock": true, "url": "https://www.citilink.ru/search/?text=CMK16GX4M2B3200C16"},
+      {"store": "ozon", "price": 3850, "in_stock": true, "url": "https://www.ozon.ru/search/?text=CMK16GX4M2B3200C16", "seller": "Corsair Official Store"}
+    ]
+  },
+  {
+    "brand": "Corsair",
+    "model": "Vengeance LPX DDR4-3200 2x16GB CL16",
+    "mpn": "CMK32GX4M2E3200C16",
+    "specs": {"type": "DDR4", "modules": 2, "capacity": 32, "speed": 3200, "height_mm": 34},
+    "offers": [
+      {"store": "dns", "price": 6999, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=CMK32GX4M2E3200C16"},
+      {"store": "citilink", "price": 7190, "in_stock": true, "url": "https://www.citilink.ru/search/?text=CMK32GX4M2E3200C16"},
+      {"store": "ozon", "price": 6790, "in_stock": true, "url": "https://www.ozon.ru/search/?text=CMK32GX4M2E3200C16", "seller": "OZON"}
+    ]
+  },
+  {
+    "brand": "G.Skill",
+    "model": "Ripjaws V DDR4-3200 4x8GB CL16",
+    "mpn": "F4-3200C16Q-32GVKB",
+    "specs": {"type": "DDR4", "modules": 4, "capacity": 32, "speed": 3200},
+    "offers": [
+      {"store": "dns", "price": 7999, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=F4-3200C16Q-32GVKB"},
+      {"store": "citilink", "price": 8190, "in_stock": false, "url": "https://www.citilink.ru/search/?text=F4-3200C16Q-32GVKB"},
+      {"store": "ozon", "price": 7690, "in_stock": true, "url": "https://www.ozon.ru/search/?text=F4-3200C16Q-32GVKB", "seller": "OZON"}
+    ]
+  },
+  {
+    "brand": "Kingston",
+    "model": "FURY Beast DDR4-3200 1x16GB CL16",
+    "mpn": "KF432C16BB1/16",
+    "specs": {"type": "DDR4", "modules": 1, "capacity": 16, "speed": 3200},
+    "offers": [
+      {"store": "dns", "price": 3799, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=KF432C16BB1%2F16"},
+      {"store": "citilink", "price": 3890, "in_stock": true, "url": "https://www.citilink.ru/search/?text=KF432C16BB1%2F16"},
+      {"store": "ozon", "price": 3650, "in_stock": true, "url": "https://www.ozon.ru/search/?text=KF432C16BB1%2F16", "seller": "Kingston Official Store"}
+    ]
+  },
+  {
+    "brand": "Kingston",
+    "model": "FURY Beast DDR5-5600 2x16GB CL40",
+    "mpn": "KF556C40BBK2-32",
+    "specs": {"type": "DDR5", "modules": 2, "capacity": 32, "speed": 5600},
+    "offers": [
+      {"store": "dns", "price": 8999, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=KF556C40BBK2-32"},
+      {"store": "citilink", "price": 9190, "in_stock": true, "url": "https://www.citilink.ru/search/?text=KF556C40BBK2-32"},
+      {"store": "ozon", "price": 8690, "in_stock": true, "url": "https://www.ozon.ru/search/?text=KF556C40BBK2-32", "seller": "Kingston Official Store"}
+    ]
+  },
+  {
+    "brand": "Corsair",
+    "model": "Vengeance DDR5-6000 2x16GB CL30",
+    "mpn": "CMK32GX5M2B6000C30",
+    "specs": {"type": "DDR5", "modules": 2, "capacity": 32, "speed": 6000},
+    "offers": [
+      {"store": "dns", "price": 10499, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=CMK32GX5M2B6000C30"},
+      {"store": "citilink", "price": 10790, "in_stock": true, "url": "https://www.citilink.ru/search/?text=CMK32GX5M2B6000C30"},
+      {"store": "ozon", "price": 10190, "in_stock": true, "url": "https://www.ozon.ru/search/?text=CMK32GX5M2B6000C30", "seller": "Corsair Official Store"}
+    ]
+  },
+  {
+    "brand": "G.Skill",
+    "model": "Trident Z5 Neo RGB DDR5-6000 2x16GB CL30",
+    "mpn": "F5-6000J3038F16GX2-TZ5NR",
+    "specs": {"type": "DDR5", "modules": 2, "capacity": 32, "speed": 6000},
+    "offers": [
+      {"store": "dns", "price": 11999, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=F5-6000J3038F16GX2-TZ5NR"},
+      {"store": "citilink", "price": 12390, "in_stock": true, "url": "https://www.citilink.ru/search/?text=F5-6000J3038F16GX2-TZ5NR"},
+      {"store": "ozon", "price": 11590, "in_stock": true, "url": "https://www.ozon.ru/search/?text=F5-6000J3038F16GX2-TZ5NR", "seller": "OZON"}
+    ]
+  },
+  {
+    "brand": "G.Skill",
+    "model": "Flare X5 DDR5-6000 2x16GB CL30",
+    "mpn": "F5-6000J3038F16GX2-FX5",
+    "specs": {"type": "DDR5", "modules": 2, "capacity": 32, "speed": 6000},
+    "offers": [
+      {"store": "dns", "price": 10999, "in_stock": false, "url": "https://www.dns-shop.ru/search/?q=F5-6000J3038F16GX2-FX5"},
+      {"store": "citilink", "price": 11290, "in_stock": true, "url": "https://www.citilink.ru/search/?text=F5-6000J3038F16GX2-FX5"},
+      {"store": "ozon", "price": 10690, "in_stock": true, "url": "https://www.ozon.ru/search/?text=F5-6000J3038F16GX2-FX5", "seller": "OZON"}
+    ]
+  },
+  {
+    "brand": "Corsair",
+    "model": "Vengeance DDR5-6000 2x32GB CL30",
+    "mpn": "CMK64GX5M2B6000C30",
+    "specs": {"type": "DDR5", "modules": 2, "capacity": 64, "speed": 6000},
+    "offers": [
+      {"store": "dns", "price": 19999, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=CMK64GX5M2B6000C30"},
+      {"store": "citilink", "price": 20590, "in_stock": true, "url": "https://www.citilink.ru/search/?text=CMK64GX5M2B6000C30"},
+      {"store": "ozon", "price": 19490, "in_stock": true, "url": "https://www.ozon.ru/search/?text=CMK64GX5M2B6000C30", "seller": "Corsair Official Store"}
+    ]
+  },
+  {
+    "brand": "G.Skill",
+    "model": "Ripjaws S5 DDR5-6000 2x32GB CL30",
+    "mpn": "F5-6000J3040G32GX2-RS5K",
+    "specs": {"type": "DDR5", "modules": 2, "capacity": 64, "speed": 6000},
+    "offers": [
+      {"store": "citilink", "price": 19990, "in_stock": true, "url": "https://www.citilink.ru/search/?text=F5-6000J3040G32GX2-RS5K"},
+      {"store": "ozon", "price": 19290, "in_stock": true, "url": "https://www.ozon.ru/search/?text=F5-6000J3040G32GX2-RS5K", "seller": "OZON"}
+    ]
+  }
+]

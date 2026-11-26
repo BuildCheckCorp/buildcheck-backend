@@ -1,0 +1,100 @@
+[
+  {
+    "brand": "DeepCool",
+    "model": "PF450",
+    "mpn": "R-PF450D-HA0B-EU",
+    "specs": {"wattage": 450, "form_factor": "ATX", "efficiency": "80 PLUS White", "pcie_8pin": 2, "has_12v_2x6": false, "modular": false},
+    "offers": [
+      {"store": "dns", "price": 3299, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=R-PF450D-HA0B-EU"},
+      {"store": "citilink", "price": 3390, "in_stock": true, "url": "https://www.citilink.ru/search/?text=R-PF450D-HA0B-EU"},
+      {"store": "ozon", "price": 3190, "in_stock": true, "url": "https://www.ozon.ru/search/?text=R-PF450D-HA0B-EU", "seller": "OZON"}
+    ]
+  },
+  {
+    "brand": "DeepCool",
+    "model": "PK550D",
+    "mpn": "R-PK550D-FA0B-EU",
+    "specs": {"wattage": 550, "form_factor": "ATX", "efficiency": "80 PLUS Bronze", "pcie_8pin": 2, "has_12v_2x6": false, "modular": false},
+    "offers": [
+      {"store": "dns", "price": 4799, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=R-PK550D-FA0B-EU"},
+      {"store": "citilink", "price": 4890, "in_stock": true, "url": "https://www.citilink.ru/search/?text=R-PK550D-FA0B-EU"},
+      {"store": "ozon", "price": 4590, "in_stock": false, "url": "https://www.ozon.ru/search/?text=R-PK550D-FA0B-EU", "seller": "OZON"}
+    ]
+  },
+  {
+    "brand": "MSI",
+    "model": "MAG A650BN",
+    "mpn": "306-7ZP2B11-CE0",
+    "specs": {"wattage": 650, "form_factor": "ATX", "efficiency": "80 PLUS Bronze", "pcie_8pin": 2, "has_12v_2x6": false, "modular": false},
+    "offers": [
+      {"store": "dns", "price": 5499, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=306-7ZP2B11-CE0"},
+      {"store": "citilink", "price": 5690, "in_stock": true, "url": "https://www.citilink.ru/search/?text=306-7ZP2B11-CE0"},
+      {"store": "ozon", "price": 5290, "in_stock": true, "url": "https://www.ozon.ru/search/?text=306-7ZP2B11-CE0", "seller": "MSI Official Store"}
+    ]
+  },
+  {
+    "brand": "be quiet!",
+    "model": "Pure Power 12 M 750W",
+    "mpn": "BN343",
+    "specs": {"wattage": 750, "form_factor": "ATX", "efficiency": "80 PLUS Gold", "pcie_8pin": 2, "has_12v_2x6": true, "modular": true},
+    "offers": [
+      {"store": "dns", "price": 10499, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=BN343"},
+      {"store": "citilink", "price": 10790, "in_stock": true, "url": "https://www.citilink.ru/search/?text=BN343"},
+      {"store": "ozon", "price": 10190, "in_stock": true, "url": "https://www.ozon.ru/search/?text=BN343", "seller": "OZON"}
+    ]
+  },
+  {
+    "brand": "be quiet!",
+    "model": "Pure Power 12 M 850W",
+    "mpn": "BN344",
+    "specs": {"wattage": 850, "form_factor": "ATX", "efficiency": "80 PLUS Gold", "pcie_8pin": 4, "has_12v_2x6": true, "modular": true},
+    "offers": [
+      {"store": "dns", "price": 11999, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=BN344"},
+      {"store": "citilink", "price": 12390, "in_stock": false, "url": "https://www.citilink.ru/search/?text=BN344"},
+      {"store": "ozon", "price": 11690, "in_stock": true, "url": "https://www.ozon.ru/search/?text=BN344", "seller": "OZON"}
+    ]
+  },
+  {
+    "brand": "Corsair",
+    "model": "RM850x (2024) ATX 3.1",
+    "mpn": "CP-9020270-EU",
+    "specs": {"wattage": 850, "form_factor": "ATX", "efficiency": "80 PLUS Gold", "pcie_8pin": 3, "has_12v_2x6": true, "modular": true},
+    "offers": [
+      {"store": "dns", "price": 13999, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=CP-9020270-EU"},
+      {"store": "citilink", "price": 14390, "in_stock": true, "url": "https://www.citilink.ru/search/?text=CP-9020270-EU"},
+      {"store": "ozon", "price": 13590, "in_stock": true, "url": "https://www.ozon.ru/search/?text=CP-9020270-EU", "seller": "Corsair Official Store"}
+    ]
+  },
+  {
+    "brand": "Corsair",
+    "model": "RM1000x (2024) ATX 3.1",
+    "mpn": "CP-9020271-EU",
+    "specs": {"wattage": 1000, "form_factor": "ATX", "efficiency": "80 PLUS Gold", "pcie_8pin": 4, "has_12v_2x6": true, "modular": true},
+    "offers": [
+      {"store": "dns", "price": 17999, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=CP-9020271-EU"},
+      {"store": "citilink", "price": 18490, "in_stock": true, "url": "https://www.citilink.ru/search/?text=CP-9020271-EU"},
+      {"store": "ozon", "price": 17490, "in_stock": true, "url": "https://www.ozon.ru/search/?text=CP-9020271-EU", "seller": "Corsair Official Store"}
+    ]
+  },
+  {
+    "brand": "Corsair",
+    "model": "SF750 Platinum ATX 3.1",
+    "mpn": "CP-9020284-EU",
+    "specs": {"wattage": 750, "form_factor": "SFX", "efficiency": "80 PLUS Platinum", "pcie_8pin": 2, "has_12v_2x6": true, "modular": true},
+    "offers": [
+      {"store": "dns", "price": 16999, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=CP-9020284-EU"},
+      {"store": "citilink", "price": 17490, "in_stock": true, "url": "https://www.citilink.ru/search/?text=CP-9020284-EU"},
+      {"store": "ozon", "price": 16590, "in_stock": true, "url": "https://www.ozon.ru/search/?text=CP-9020284-EU", "seller": "OZON"}
+    ]
+  },
+  {
+    "brand": "Corsair",
+    "model": "SF850 Platinum ATX 3.1",
+    "mpn": "CP-9020256-EU",
+    "specs": {"wattage": 850, "form_factor": "SFX", "efficiency": "80 PLUS Platinum", "pcie_8pin": 3, "has_12v_2x6": true, "modular": true},
+    "offers": [
+      {"store": "dns", "price": 19499, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=CP-9020256-EU"},
+      {"store": "citilink", "price": 19990, "in_stock": true, "url": "https://www.citilink.ru/search/?text=CP-9020256-EU"}
+    ]
+  }
+]

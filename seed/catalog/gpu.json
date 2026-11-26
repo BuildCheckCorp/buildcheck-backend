@@ -1,0 +1,100 @@
+[
+  {
+    "brand": "Gigabyte",
+    "model": "GeForce RTX 4060 WINDFORCE OC 8G",
+    "mpn": "GV-N4060WF2OC-8GD",
+    "specs": {"length_mm": 192, "tdp": 115, "recommended_psu": 450, "slots": 2, "power_connector": "8-pin", "vram_gb": 8},
+    "offers": [
+      {"store": "dns", "price": 31999, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=GV-N4060WF2OC-8GD"},
+      {"store": "citilink", "price": 32790, "in_stock": true, "url": "https://www.citilink.ru/search/?text=GV-N4060WF2OC-8GD"},
+      {"store": "ozon", "price": 30990, "in_stock": true, "url": "https://www.ozon.ru/search/?text=GV-N4060WF2OC-8GD", "seller": "GIGABYTE Official Store"}
+    ]
+  },
+  {
+    "brand": "MSI",
+    "model": "GeForce RTX 4060 VENTUS 2X BLACK 8G OC",
+    "mpn": "RTX 4060 VENTUS 2X BLACK 8G OC",
+    "specs": {"length_mm": 199, "tdp": 115, "recommended_psu": 550, "slots": 2, "power_connector": "8-pin", "vram_gb": 8},
+    "offers": [
+      {"store": "dns", "price": 32499, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=RTX%204060%20VENTUS%202X%20BLACK%208G%20OC"},
+      {"store": "citilink", "price": 33290, "in_stock": true, "url": "https://www.citilink.ru/search/?text=RTX%204060%20VENTUS%202X%20BLACK%208G%20OC"},
+      {"store": "ozon", "price": 31690, "in_stock": true, "url": "https://www.ozon.ru/search/?text=RTX%204060%20VENTUS%202X%20BLACK%208G%20OC", "seller": "MSI Official Store"}
+    ]
+  },
+  {
+    "brand": "Sapphire",
+    "model": "PULSE Radeon RX 7600 8GB",
+    "mpn": "11324-01-20G",
+    "specs": {"length_mm": 240, "tdp": 165, "recommended_psu": 550, "slots": 2, "power_connector": "8-pin", "vram_gb": 8},
+    "offers": [
+      {"store": "dns", "price": 28999, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=11324-01-20G"},
+      {"store": "citilink", "price": 29690, "in_stock": false, "url": "https://www.citilink.ru/search/?text=11324-01-20G"},
+      {"store": "ozon", "price": 28190, "in_stock": true, "url": "https://www.ozon.ru/search/?text=11324-01-20G", "seller": "OZON"}
+    ]
+  },
+  {
+    "brand": "MSI",
+    "model": "GeForce RTX 5070 12G VENTUS 2X OC",
+    "mpn": "G5070-12V2C",
+    "specs": {"length_mm": 236, "tdp": 250, "recommended_psu": 650, "slots": 2.5, "power_connector": "12V-2x6", "vram_gb": 12},
+    "offers": [
+      {"store": "dns", "price": 59999, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=G5070-12V2C"},
+      {"store": "citilink", "price": 61490, "in_stock": true, "url": "https://www.citilink.ru/search/?text=G5070-12V2C"},
+      {"store": "ozon", "price": 58490, "in_stock": true, "url": "https://www.ozon.ru/search/?text=G5070-12V2C", "seller": "MSI Official Store"}
+    ]
+  },
+  {
+    "brand": "Sapphire",
+    "model": "PULSE Radeon RX 7800 XT 16GB",
+    "mpn": "11330-02-20G",
+    "specs": {"length_mm": 280, "tdp": 266, "recommended_psu": 700, "slots": 2.5, "power_connector": "2x 8-pin", "vram_gb": 16},
+    "offers": [
+      {"store": "dns", "price": 52999, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=11330-02-20G"},
+      {"store": "citilink", "price": 54290, "in_stock": true, "url": "https://www.citilink.ru/search/?text=11330-02-20G"},
+      {"store": "ozon", "price": 51690, "in_stock": true, "url": "https://www.ozon.ru/search/?text=11330-02-20G", "seller": "OZON"}
+    ]
+  },
+  {
+    "brand": "Sapphire",
+    "model": "NITRO+ Radeon RX 7900 XTX Vapor-X 24GB",
+    "mpn": "11322-01-40G",
+    "specs": {"length_mm": 320, "tdp": 420, "recommended_psu": 800, "slots": 3.5, "power_connector": "3x 8-pin", "vram_gb": 24},
+    "offers": [
+      {"store": "dns", "price": 109999, "in_stock": false, "url": "https://www.dns-shop.ru/search/?q=11322-01-40G"},
+      {"store": "citilink", "price": 112490, "in_stock": true, "url": "https://www.citilink.ru/search/?text=11322-01-40G"},
+      {"store": "ozon", "price": 106990, "in_stock": true, "url": "https://www.ozon.ru/search/?text=11322-01-40G", "seller": "OZON"}
+    ]
+  },
+  {
+    "brand": "Gigabyte",
+    "model": "GeForce RTX 4090 GAMING OC 24G",
+    "mpn": "GV-N4090GAMING OC-24GD",
+    "specs": {"length_mm": 340, "tdp": 450, "recommended_psu": 1000, "power_connector": "12VHPWR", "vram_gb": 24},
+    "offers": [
+      {"store": "dns", "price": 219999, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=GV-N4090GAMING%20OC-24GD"},
+      {"store": "citilink", "price": 225990, "in_stock": true, "url": "https://www.citilink.ru/search/?text=GV-N4090GAMING%20OC-24GD"},
+      {"store": "ozon", "price": 214990, "in_stock": true, "url": "https://www.ozon.ru/search/?text=GV-N4090GAMING%20OC-24GD", "seller": "GIGABYTE Official Store"}
+    ]
+  },
+  {
+    "brand": "ASUS",
+    "model": "ROG Strix GeForce RTX 4090 OC Edition 24GB",
+    "mpn": "ROG-STRIX-RTX4090-O24G-GAMING",
+    "specs": {"length_mm": 358, "tdp": 450, "recommended_psu": 1000, "slots": 3.5, "power_connector": "12VHPWR", "vram_gb": 24},
+    "offers": [
+      {"store": "dns", "price": 259999, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=ROG-STRIX-RTX4090-O24G-GAMING"},
+      {"store": "citilink", "price": 266490, "in_stock": true, "url": "https://www.citilink.ru/search/?text=ROG-STRIX-RTX4090-O24G-GAMING"},
+      {"store": "ozon", "price": 254990, "in_stock": false, "url": "https://www.ozon.ru/search/?text=ROG-STRIX-RTX4090-O24G-GAMING", "seller": "OZON"}
+    ]
+  },
+  {
+    "brand": "MSI",
+    "model": "GeForce RTX 5090 32G GAMING TRIO OC",
+    "mpn": "G5090-32GTC",
+    "specs": {"length_mm": 359, "tdp": 575, "recommended_psu": 1000, "slots": 3.5, "power_connector": "12V-2x6", "vram_gb": 32},
+    "offers": [
+      {"store": "dns", "price": 289999, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=G5090-32GTC"},
+      {"store": "ozon", "price": 284990, "in_stock": true, "url": "https://www.ozon.ru/search/?text=G5090-32GTC", "seller": "MSI Official Store"}
+    ]
+  }
+]
