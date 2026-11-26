@@ -1,0 +1,108 @@
+from __future__ import annotations
+
+
+def ids(response) -> list[int]:
+    assert response.status_code == 200, response.text
+    return [c["id"] for c in response.json()["items"]]
+
+
+def test_categories_with_counts(client, make_component) -> None:
+    make_component("cpu")
+    make_component("cpu")
+    make_component("gpu")
+    body = client.get("/api/categories").json()
+    assert [c["code"] for c in body] == ["cpu", "motherboard", "ram", "gpu", "psu", "case", "cooler", "storage"]
+    counts = {c["code"]: c["components_count"] for c in body}
+    assert counts["cpu"] == 2 and counts["gpu"] == 1 and counts["ram"] == 0
+    assert body[0]["name"] == "Процессоры"
+
+
+def test_component_card(client, make_component) -> None:
+    cpu = make_component(
+        "cpu", brand="AMD", model="Ryzen 5 7600", mpn="100-100001015BOX",
+        prices={"dns": 20000, "citilink": 19000, "ozon": (18000, False)},
+    )
+    body = client.get(f"/api/components/{cpu.id}").json()
+    assert body["title"] == "AMD Ryzen 5 7600"
+    assert body["specs"]["socket"] == "AM5"
+    assert {o["store"] for o in body["offers"]} == {"dns", "citilink", "ozon"}
+    # the cheapest IN-STOCK offer wins; the out-of-stock Ozon price is ignored
+    assert body["min_price"] == 19000 and body["min_price_store"] == "citilink"
+    assert all(o["url"].startswith("https://") and "updated_at" in o for o in body["offers"])
+    assert client.get("/api/components/999999").status_code == 404
+
+
+def test_filter_by_category_brand_and_search(client, make_component) -> None:
+    a = make_component("cpu", brand="AMD", model="Ryzen 7 7800X3D", mpn="100-100000910WOF")
+    b = make_component("cpu", brand="Intel", model="Core i5-14600KF", mpn="BX8071514600KF")
+    g = make_component("gpu", brand="MSI", model="GeForce RTX 4070 Ventus")
+
+    assert set(ids(client.get("/api/components", params={"category": "cpu"}))) == {a.id, b.id}
+    assert ids(client.get("/api/components", params={"brand": "amd"})) == [a.id]
+    assert set(ids(client.get("/api/components", params={"brand": ["AMD", "MSI"]}))) == {a.id, g.id}
+    assert ids(client.get("/api/components", params={"q": "ryzen 7800"})) == [a.id]
+    assert ids(client.get("/api/components", params={"q": "bx8071514600kf"})) == [b.id]
+    assert ids(client.get("/api/components", params={"q": "нет такого"})) == []
+    assert client.get("/api/components", params={"category": "unknown"}).status_code == 422
+
+
+def test_filter_by_price_and_stock_and_sort(client, make_component) -> None:
+    cheap = make_component("gpu", model="A", prices={"dns": 30000})
+    mid = make_component("gpu", model="B", prices={"dns": 60000, "citilink": 55000})
+    top = make_component("gpu", model="C", prices={"dns": 150000})
+    gone = make_component("gpu", model="D", prices={"dns": (40000, False)})
+
+    assert ids(client.get("/api/components", params={"price_min": 50000, "price_max": 60000})) == [mid.id]
+    assert ids(client.get("/api/components", params={"price_max": 30000})) == [cheap.id]
+    assert gone.id not in ids(client.get("/api/components", params={"in_stock": True}))
+    # parts without an in-stock price go last in both directions
+    assert ids(client.get("/api/components", params={"sort": "price_asc"})) == [cheap.id, mid.id, top.id, gone.id]
+    assert ids(client.get("/api/components", params={"sort": "price_desc"})) == [top.id, mid.id, cheap.id, gone.id]
+    assert ids(client.get("/api/components", params={"sort": "name"})) == [cheap.id, mid.id, top.id, gone.id]
+
+
+def test_filter_by_specs(client, make_component) -> None:
+    am5 = make_component("cpu", socket="AM5")
+    am4 = make_component("cpu", socket="AM4", mem_type=["DDR4"])
+    intel = make_component("cpu", socket="LGA1700", mem_type=["DDR4", "DDR5"])
+
+    assert ids(client.get("/api/components", params={"spec": "socket:AM4"})) == [am4.id]
+    # same key = OR
+    assert set(ids(client.get("/api/components", params={"spec": ["socket:AM4", "socket:AM5"]}))) == {am5.id, am4.id}
+    # list-valued spec: containment
+    assert set(ids(client.get("/api/components", params={"spec": "mem_type:DDR4"}))) == {am4.id, intel.id}
+    # different keys = AND
+    assert ids(client.get("/api/components", params={"spec": ["mem_type:DDR4", "socket:LGA1700"]})) == [intel.id]
+    # numeric spec
+    assert set(ids(client.get("/api/components", params={"spec": "tdp:105"}))) == {am5.id, am4.id, intel.id}
+    assert client.get("/api/components", params={"spec": "broken"}).status_code == 422
+
+
+def test_pagination(client, make_component) -> None:
+    created = [make_component("storage", prices={"dns": 1000 + i}) for i in range(5)]
+    first = client.get("/api/components", params={"page_size": 2}).json()
+    assert first["total"] == 5 and first["page"] == 1 and len(first["items"]) == 2
+    third = client.get("/api/components", params={"page_size": 2, "page": 3}).json()
+    assert [c["id"] for c in third["items"]] == [created[4].id]
+    assert client.get("/api/components", params={"page_size": 1000}).status_code == 422
+
+
+def test_facets(client, make_component) -> None:
+    make_component("cpu", brand="AMD", socket="AM5", prices={"dns": 20000})
+    make_component("cpu", brand="Intel", socket="LGA1700", mem_type=["DDR4", "DDR5"], prices={"dns": 35000})
+    make_component("gpu", brand="MSI")
+    body = client.get("/api/components/facets", params={"category": "cpu"}).json()
+    assert body["brands"] == ["AMD", "Intel"]
+    assert body["price_min"] == 20000 and body["price_max"] == 35000
+    by_key = {f["key"]: f for f in body["specs"]}
+    assert by_key["socket"]["values"] == ["AM5", "LGA1700"]
+    assert by_key["socket"]["label"] == "Сокет"
+    assert by_key["mem_type"]["values"] == ["DDR4", "DDR5"]
+
+
+def test_untrusted_ozon_seller_is_hidden(client, make_component) -> None:
+    part = make_component("ram", prices={"dns": 9000, "ozon": 5000}, seller="Noname Shop")
+    body = client.get(f"/api/components/{part.id}").json()
+    assert [o["store"] for o in body["offers"]] == ["dns"]
+    assert body["min_price"] == 9000
+    assert ids(client.get("/api/components", params={"price_max": 6000})) == []

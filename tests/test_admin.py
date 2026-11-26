@@ -1,0 +1,147 @@
+from __future__ import annotations
+
+from sqlalchemy import select
+
+from app.compat.rules import ALL_RULES
+from app.models import ParserError, ParserRun
+
+
+def test_admin_endpoints_are_forbidden_for_users(client, register) -> None:
+    headers = register()["headers"]
+    calls = [
+        ("get", "/api/admin/parsers/status", None),
+        ("get", "/api/admin/parsers/runs", None),
+        ("post", "/api/admin/parsers/run", {"store": None}),
+        ("get", "/api/admin/rules", None),
+        ("patch", "/api/admin/rules/cpu_mb_socket", {"enabled": False}),
+        ("get", "/api/admin/trusted-sellers", None),
+        ("post", "/api/admin/trusted-sellers", {"name": "X"}),
+        ("delete", "/api/admin/trusted-sellers/1", None),
+    ]
+    for method, url, body in calls:
+        kwargs = {"json": body} if body is not None else {}
+        assert getattr(client, method)(url, headers=headers, **kwargs).status_code == 403, url
+        assert getattr(client, method)(url, **kwargs).status_code == 401, url
+
+
+def test_queue_run_for_all_stores(client, admin_headers, db) -> None:
+    response = client.post("/api/admin/parsers/run", json={"store": None}, headers=admin_headers)
+    assert response.status_code == 202
+    runs = response.json()
+    assert [r["store"] for r in runs] == ["dns", "citilink", "ozon"]
+    assert all(r["status"] == "queued" and r["trigger"] == "manual" for r in runs)
+    assert len(db.scalars(select(ParserRun)).all()) == 3
+    # nothing new to queue while those are pending
+    assert client.post("/api/admin/parsers/run", json={}, headers=admin_headers).status_code == 409
+
+
+def test_queue_run_for_one_store(client, admin_headers) -> None:
+    first = client.post("/api/admin/parsers/run", json={"store": "citilink"}, headers=admin_headers)
+    assert [r["store"] for r in first.json()] == ["citilink"]
+    assert client.post("/api/admin/parsers/run", json={"store": "citilink"}, headers=admin_headers).status_code == 409
+    rest = client.post("/api/admin/parsers/run", json={"store": None}, headers=admin_headers)
+    assert [r["store"] for r in rest.json()] == ["dns", "ozon"]
+    assert client.post("/api/admin/parsers/run", json={"store": "wildberries"}, headers=admin_headers).status_code == 422
+
+
+def test_run_journal_with_errors(client, admin_headers, db) -> None:
+    ok = ParserRun(store="dns", status="success", trigger="schedule", items_processed=12)
+    bad = ParserRun(store="ozon", status="failed", trigger="manual", errors_count=2)
+    bad.errors = [
+        ParserError(message="HTTP 403: доступ запрещён", url="https://www.ozon.ru/search/?text=x"),
+        ParserError(message="страница защиты от ботов", url=None),
+    ]
+    db.add_all([ok, bad])
+    db.commit()
+
+    page = client.get("/api/admin/parsers/runs", headers=admin_headers).json()
+    assert page["total"] == 2 and [r["id"] for r in page["items"]] == [bad.id, ok.id]
+    assert [r["id"] for r in client.get(
+        "/api/admin/parsers/runs", params={"store": "dns"}, headers=admin_headers
+    ).json()["items"]] == [ok.id]
+    assert [r["id"] for r in client.get(
+        "/api/admin/parsers/runs", params={"status": "failed"}, headers=admin_headers
+    ).json()["items"]] == [bad.id]
+
+    detail = client.get(f"/api/admin/parsers/runs/{bad.id}", headers=admin_headers).json()
+    assert detail["errors_count"] == 2
+    assert [e["message"] for e in detail["errors"]] == ["HTTP 403: доступ запрещён", "страница защиты от ботов"]
+    assert detail["errors"][0]["url"].startswith("https://www.ozon.ru")
+    assert client.get("/api/admin/parsers/runs/999999", headers=admin_headers).status_code == 404
+
+
+def test_store_status(client, admin_headers, make_component, db) -> None:
+    make_component("cpu", prices={"dns": 100, "citilink": 110})
+    make_component("gpu", prices={"dns": 200})
+    db.add(ParserRun(store="dns", status="partial", items_processed=5, errors_count=1))
+    db.add(ParserRun(store="dns", status="queued", trigger="manual"))
+    db.commit()
+    body = {s["store"]: s for s in client.get("/api/admin/parsers/status", headers=admin_headers).json()}
+    assert body["dns"]["offers_count"] == 2 and body["dns"]["demo_offers_count"] == 2
+    assert body["dns"]["last_run"]["status"] == "partial"
+    assert body["dns"]["active_run"]["status"] == "queued"
+    assert body["dns"]["last_price_update"] is None  # only demo prices so far
+    assert body["citilink"]["offers_count"] == 1 and body["citilink"]["last_run"] is None
+    assert body["ozon"]["offers_count"] == 0
+
+
+def test_rules_list_and_update(client, admin_headers) -> None:
+    rules = client.get("/api/admin/rules", headers=admin_headers).json()
+    assert {r["code"] for r in rules} == {r.code for r in ALL_RULES}
+    wattage = next(r for r in rules if r["code"] == "psu_wattage")
+    assert wattage["severity"] == "error" and wattage["enabled"] is True
+    assert wattage["params"] == {"base_load_w": 75, "cpu_tdp_factor": 1.3}
+    assert wattage["description"]
+
+    updated = client.patch(
+        "/api/admin/rules/psu_wattage",
+        json={"enabled": False, "severity": "warning", "params": {"base_load_w": 100}},
+        headers=admin_headers,
+    )
+    assert updated.status_code == 200
+    body = updated.json()
+    assert body["enabled"] is False and body["severity"] == "warning" and body["default_severity"] == "error"
+    assert body["params"] == {"base_load_w": 100, "cpu_tdp_factor": 1.3}
+    again = next(r for r in client.get("/api/admin/rules", headers=admin_headers).json() if r["code"] == "psu_wattage")
+    assert again["params"]["base_load_w"] == 100 and again["enabled"] is False
+
+
+def test_rule_update_validation(client, admin_headers) -> None:
+    url = "/api/admin/rules/psu_wattage"
+    assert client.patch(url, json={"params": {"unknown": 1}}, headers=admin_headers).status_code == 422
+    assert client.patch(url, json={"params": {"base_load_w": "много"}}, headers=admin_headers).status_code == 422
+    assert client.patch(url, json={"params": {"base_load_w": -5}}, headers=admin_headers).status_code == 422
+    assert client.patch(url, json={"severity": "fatal"}, headers=admin_headers).status_code == 422
+    assert client.patch("/api/admin/rules/no_such_rule", json={"enabled": False}, headers=admin_headers).status_code == 404
+    assert client.patch(
+        "/api/admin/rules/category_limit", json={"params": {"single_categories": "cpu"}}, headers=admin_headers
+    ).status_code == 422
+
+
+def test_rule_params_change_check_result(client, admin_headers, make_component) -> None:
+    gpu = make_component("gpu", length_mm=355)
+    case = make_component("case", max_gpu_length_mm=360)
+    payload = {"items": [{"component_id": gpu.id}, {"component_id": case.id}]}
+    assert "gpu_case_length" not in {i["code"] for i in client.post("/api/compat/check", json=payload).json()["issues"]}
+    client.patch("/api/admin/rules/gpu_case_length", json={"params": {"clearance_mm": 10}}, headers=admin_headers)
+    assert "gpu_case_length" in {i["code"] for i in client.post("/api/compat/check", json=payload).json()["issues"]}
+
+
+def test_trusted_sellers_crud_affects_prices(client, admin_headers, make_component) -> None:
+    part = make_component("ram", prices={"dns": 9000, "ozon": 5000}, seller="Tech  Store")
+    assert client.get(f"/api/components/{part.id}").json()["min_price"] == 9000
+
+    created = client.post("/api/admin/trusted-sellers", json={"name": "  tech store "}, headers=admin_headers)
+    assert created.status_code == 201 and created.json()["name"] == "tech store"
+    assert client.get(f"/api/components/{part.id}").json()["min_price"] == 5000
+    assert client.post(
+        "/api/admin/trusted-sellers", json={"name": "TECH STORE"}, headers=admin_headers
+    ).status_code == 409
+
+    names = [s["name"] for s in client.get("/api/admin/trusted-sellers", headers=admin_headers).json()]
+    assert names == ["OZON", "tech store"]
+
+    assert client.delete(f"/api/admin/trusted-sellers/{created.json()['id']}", headers=admin_headers).status_code == 204
+    assert client.get(f"/api/components/{part.id}").json()["min_price"] == 9000
+    assert client.delete("/api/admin/trusted-sellers/999999", headers=admin_headers).status_code == 404
+    assert client.post("/api/admin/trusted-sellers", json={"name": "   "}, headers=admin_headers).status_code == 422

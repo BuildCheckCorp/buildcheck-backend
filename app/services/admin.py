@@ -1,0 +1,179 @@
+from __future__ import annotations
+
+from typing import Any
+
+from sqlalchemy import case, func, select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session, selectinload
+
+from app.compat.rules import ALL_RULES
+from app.errors import ConflictError, NotFoundError, ValidationFailed
+from app.models import STORES, CompatRule, Offer, ParserRun, TrustedSeller
+from app.schemas.admin import ParserRunOut, RuleOut, StoreStatus
+from app.services.prices import normalize_seller
+
+RULE_CLASSES = {rule.code: rule for rule in ALL_RULES}
+ACTIVE_STATUSES = ("queued", "running")
+
+
+class AdminService:
+    """Operations of the administrator panel."""
+
+    def __init__(self, db: Session) -> None:
+        self.db = db
+
+    # ---- parsers ----
+
+    def request_runs(self, store: str | None) -> list[ParserRun]:
+        """Queue a manual update for one store or for all of them.
+
+        The parser worker picks queued runs up. A store that already has a
+        queued/running update is not queued twice.
+        """
+        stores = [store] if store else list(STORES)
+        busy = set(
+            self.db.scalars(select(ParserRun.store).where(ParserRun.status.in_(ACTIVE_STATUSES)))
+        )
+        runs = [ParserRun(store=s, trigger="manual", status="queued") for s in stores if s not in busy]
+        if not runs:
+            raise ConflictError("Обновление уже выполняется или стоит в очереди")
+        self.db.add_all(runs)
+        self.db.commit()
+        return runs
+
+    def list_runs(
+        self, store: str | None, status: str | None, page: int, page_size: int
+    ) -> tuple[list[ParserRun], int]:
+        stmt = select(ParserRun)
+        if store:
+            stmt = stmt.where(ParserRun.store == store)
+        if status:
+            stmt = stmt.where(ParserRun.status == status)
+        total = self.db.scalar(select(func.count()).select_from(stmt.subquery())) or 0
+        rows = self.db.scalars(
+            stmt.order_by(ParserRun.id.desc()).limit(page_size).offset((page - 1) * page_size)
+        ).all()
+        return list(rows), total
+
+    def get_run(self, run_id: int) -> ParserRun:
+        run = self.db.scalar(
+            select(ParserRun).where(ParserRun.id == run_id).options(selectinload(ParserRun.errors))
+        )
+        if not run:
+            raise NotFoundError("Запуск не найден")
+        return run
+
+    def store_statuses(self) -> list[StoreStatus]:
+        stats = {
+            row.store: row
+            for row in self.db.execute(
+                select(
+                    Offer.store,
+                    func.count().label("total"),
+                    func.sum(case((Offer.is_demo.is_(True), 1), else_=0)).label("demo"),
+                    func.max(case((Offer.is_demo.is_(False), Offer.updated_at))).label("last_update"),
+                ).group_by(Offer.store)
+            )
+        }
+        result = []
+        for store in STORES:
+            runs = self.db.scalars(
+                select(ParserRun).where(ParserRun.store == store).order_by(ParserRun.id.desc()).limit(20)
+            ).all()
+            last = next((r for r in runs if r.status not in ACTIVE_STATUSES), None)
+            active = next((r for r in runs if r.status in ACTIVE_STATUSES), None)
+            row = stats.get(store)
+            result.append(
+                StoreStatus(
+                    store=store,
+                    offers_count=row.total if row else 0,
+                    demo_offers_count=int(row.demo or 0) if row else 0,
+                    last_price_update=row.last_update if row else None,
+                    last_run=ParserRunOut.model_validate(last) if last else None,
+                    active_run=ParserRunOut.model_validate(active) if active else None,
+                )
+            )
+        return result
+
+    # ---- compatibility rules ----
+
+    def _rule_out(self, row: CompatRule) -> RuleOut:
+        cls = RULE_CLASSES.get(row.code)
+        defaults = dict(cls.default_params) if cls else {}
+        return RuleOut(
+            code=row.code,
+            description=row.description,
+            severity=row.severity,
+            default_severity=cls.default_severity if cls else row.severity,
+            enabled=row.enabled,
+            params={**defaults, **(row.params or {})},
+            default_params=defaults,
+        )
+
+    def list_rules(self) -> list[RuleOut]:
+        rows = self.db.scalars(select(CompatRule).order_by(CompatRule.id)).all()
+        return [self._rule_out(r) for r in rows]
+
+    def update_rule(
+        self,
+        code: str,
+        enabled: bool | None,
+        severity: str | None,
+        params: dict[str, Any] | None,
+    ) -> RuleOut:
+        row = self.db.scalar(select(CompatRule).where(CompatRule.code == code))
+        if not row:
+            raise NotFoundError("Правило не найдено")
+        if enabled is not None:
+            row.enabled = enabled
+        if severity is not None:
+            row.severity = severity
+        if params is not None:
+            row.params = {**(row.params or {}), **self._validated_params(code, params)}
+        self.db.commit()
+        return self._rule_out(row)
+
+    @staticmethod
+    def _validated_params(code: str, params: dict[str, Any]) -> dict[str, Any]:
+        cls = RULE_CLASSES.get(code)
+        defaults = cls.default_params if cls else {}
+        clean: dict[str, Any] = {}
+        for key, value in params.items():
+            if key not in defaults:
+                raise ValidationFailed(f"У правила нет параметра «{key}»")
+            default = defaults[key]
+            if isinstance(default, list):
+                if not isinstance(value, list) or not all(isinstance(v, str) for v in value):
+                    raise ValidationFailed(f"Параметр «{key}» должен быть списком строк")
+            elif isinstance(default, int | float):
+                if isinstance(value, bool) or not isinstance(value, int | float):
+                    raise ValidationFailed(f"Параметр «{key}» должен быть числом")
+                if value < 0 or value > 100_000:
+                    raise ValidationFailed(f"Параметр «{key}» вне допустимого диапазона")
+            clean[key] = value
+        return clean
+
+    # ---- trusted sellers ----
+
+    def list_sellers(self) -> list[TrustedSeller]:
+        return list(self.db.scalars(select(TrustedSeller).order_by(TrustedSeller.name)))
+
+    def add_seller(self, name: str) -> TrustedSeller:
+        normalized = normalize_seller(name)
+        if not normalized:
+            raise ValidationFailed("Укажите название продавца")
+        seller = TrustedSeller(name=" ".join(name.split()), name_normalized=normalized)
+        self.db.add(seller)
+        try:
+            self.db.commit()
+        except IntegrityError as exc:
+            self.db.rollback()
+            raise ConflictError("Такой продавец уже есть в списке") from exc
+        return seller
+
+    def remove_seller(self, seller_id: int) -> None:
+        seller = self.db.get(TrustedSeller, seller_id)
+        if not seller:
+            raise NotFoundError("Продавец не найден")
+        self.db.delete(seller)
+        self.db.commit()
