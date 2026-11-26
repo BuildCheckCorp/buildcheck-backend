@@ -1,0 +1,152 @@
+"""Polite page fetching shared by all parsers: robots.txt, rate limiting, optional browser."""
+
+from __future__ import annotations
+
+import logging
+import time
+from dataclasses import dataclass
+from typing import Any
+from urllib.parse import urlsplit
+from urllib.robotparser import RobotFileParser
+
+import requests
+
+from app.config import Settings, get_settings
+
+log = logging.getLogger("parsers.http")
+
+DEFAULT_USER_AGENT = (
+    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36"
+)
+
+
+class FetchError(Exception):
+    """The page could not be retrieved (network error, timeout, robots.txt)."""
+
+
+class RobotsDisallowed(FetchError):
+    """robots.txt of the site forbids this URL."""
+
+
+@dataclass
+class FetchResult:
+    url: str
+    status: int
+    html: str
+
+
+class Fetcher:
+    """Downloads pages for one parser run.
+
+    - at most one request per `parser_delay_seconds` to the same host;
+    - consults robots.txt when `parser_respect_robots` is on;
+    - `browser=True` renders the page in headless Chromium (for JS-driven sites);
+    - never retries around blocks, solves captchas or rotates proxies: a block is
+      returned to the parser as-is and ends up in the error journal.
+    """
+
+    def __init__(self, settings: Settings | None = None, sleep: Any = time.sleep) -> None:
+        self.settings = settings or get_settings()
+        self.user_agent = self.settings.parser_user_agent or DEFAULT_USER_AGENT
+        self._sleep = sleep
+        self._last_request: dict[str, float] = {}
+        self._robots: dict[str, RobotFileParser | None] = {}
+        self._session = requests.Session()
+        self._session.headers.update({"User-Agent": self.user_agent, "Accept-Language": "ru-RU,ru;q=0.9"})
+        self._playwright: Any = None
+        self._browser: Any = None
+        self._context: Any = None
+
+    # ---- politeness ----
+
+    def _throttle(self, host: str) -> None:
+        delay = float(self.settings.parser_delay_seconds)
+        last = self._last_request.get(host)
+        if last is not None:
+            wait = delay - (time.monotonic() - last)
+            if wait > 0:
+                self._sleep(wait)
+        self._last_request[host] = time.monotonic()
+
+    def allowed_by_robots(self, url: str) -> bool:
+        if not self.settings.parser_respect_robots:
+            return True
+        parts = urlsplit(url)
+        host = f"{parts.scheme}://{parts.netloc}"
+        if host not in self._robots:
+            self._robots[host] = self._load_robots(host)
+        robots = self._robots[host]
+        return True if robots is None else robots.can_fetch(self.user_agent, url)
+
+    def _load_robots(self, host: str) -> RobotFileParser | None:
+        """Parsed robots.txt, or None when the site has none (everything allowed)."""
+        self._throttle(urlsplit(host).netloc)
+        parser = RobotFileParser()
+        try:
+            response = self._session.get(f"{host}/robots.txt", timeout=self.settings.parser_timeout_seconds)
+        except requests.RequestException as exc:
+            log.warning("robots.txt of %s is unreachable (%s): treating the site as closed", host, exc)
+            parser.disallow_all = True
+            return parser
+        if response.status_code in (401, 403):
+            parser.disallow_all = True
+        elif response.status_code >= 400:
+            return None
+        else:
+            parser.parse(response.text.splitlines())
+        return parser
+
+    # ---- fetching ----
+
+    def get(self, url: str, browser: bool = False) -> FetchResult:
+        if not self.allowed_by_robots(url):
+            raise RobotsDisallowed(f"robots.txt запрещает адрес {url}")
+        self._throttle(urlsplit(url).netloc)
+        if browser and self.settings.parser_use_browser:
+            return self._get_with_browser(url)
+        try:
+            response = self._session.get(url, timeout=self.settings.parser_timeout_seconds)
+        except requests.RequestException as exc:
+            raise FetchError(f"ошибка сети: {type(exc).__name__}: {exc}") from exc
+        response.encoding = response.encoding or "utf-8"
+        return FetchResult(url=response.url, status=response.status_code, html=response.text)
+
+    def _get_with_browser(self, url: str) -> FetchResult:
+        try:
+            context = self._browser_context()
+            page = context.new_page()
+            try:
+                timeout_ms = int(self.settings.parser_timeout_seconds * 1000)
+                response = page.goto(url, wait_until="domcontentloaded", timeout=timeout_ms)
+                page.wait_for_timeout(4000)  # let client-side rendering finish
+                return FetchResult(url=page.url, status=response.status if response else 0, html=page.content())
+            finally:
+                page.close()
+        except FetchError:
+            raise
+        except Exception as exc:  # noqa: BLE001 - Playwright raises many error types
+            raise FetchError(f"браузер не смог открыть страницу: {type(exc).__name__}: {str(exc)[:200]}") from exc
+
+    def _browser_context(self) -> Any:
+        if self._context is None:
+            from playwright.sync_api import sync_playwright
+
+            self._playwright = sync_playwright().start()
+            self._browser = self._playwright.chromium.launch(headless=True)
+            self._context = self._browser.new_context(
+                locale="ru-RU",
+                timezone_id="Europe/Moscow",
+                viewport={"width": 1366, "height": 900},
+                user_agent=self.user_agent,
+            )
+        return self._context
+
+    def close(self) -> None:
+        for resource, method in ((self._context, "close"), (self._browser, "close"), (self._playwright, "stop")):
+            if resource is not None:
+                try:
+                    getattr(resource, method)()
+                except Exception:  # noqa: BLE001
+                    log.debug("failed to close %r", resource, exc_info=True)
+        self._context = self._browser = self._playwright = None
+        self._session.close()

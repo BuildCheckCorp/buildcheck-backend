@@ -23,6 +23,10 @@ _NOISE_WORDS = {
 }
 
 
+# Tokens that turn a model into a different product.
+_VARIANT_MARKERS = {"ti", "super", "xt", "xtx", "pro", "max", "plus", "mini", "lite", "se", "v2", "ii", "f", "kf", "ks"}
+
+
 def normalize_mpn(mpn: str | None) -> str:
     """Manufacturer part number in canonical form: upper case, no spaces/dashes/slashes/dots."""
     return _MPN_STRIP.sub("", (mpn or "").strip()).upper()
@@ -96,7 +100,11 @@ class NormalizedOffer:
 
 
 class NormalizationError(ValueError):
-    """The raw offer cannot be used (no price, no match, ...)."""
+    """The raw offer is broken (no price, no link): reported in the parser journal."""
+
+
+class SkipOffer(Exception):
+    """The offer is valid but not wanted (not in the catalogue, untrusted seller, used item)."""
 
 
 class Normalizer:
@@ -105,6 +113,7 @@ class Normalizer:
     def __init__(self, db: Session) -> None:
         self.db = db
         self._by_model: dict[str, int] | None = None
+        self._by_mpn: dict[str, int] | None = None
 
     def find_component(self, mpn: str | None, brand: str | None, model: str | None, title: str = "") -> tuple[int, str] | None:
         """Return (component_id, matched_by) or None when the product is not in the catalogue."""
@@ -113,22 +122,60 @@ class Normalizer:
             component_id = self.db.scalar(select(Component.id).where(Component.mpn_normalized == normalized))
             if component_id:
                 return component_id, "mpn"
+        # Store titles often contain the MPN in brackets or at the end.
+        if title:
+            known = self._mpn_index()
+            for token in re.findall(r"[A-Za-z0-9][A-Za-z0-9\-_/.]{4,}", title):
+                candidate = normalize_mpn(token)
+                if candidate in known:
+                    return known[candidate], "mpn"
         index = self._model_index()
         for key in (model_key(brand, model), model_key(None, title)):
             if key and key in index:
                 return index[key], "model"
-        # Store titles often contain the MPN in brackets or at the end.
-        if title:
-            for token in re.findall(r"[A-Za-z0-9][A-Za-z0-9\-_/.]{4,}", title):
-                component_id = self.db.scalar(
-                    select(Component.id).where(Component.mpn_normalized == normalize_mpn(token))
-                )
-                if component_id:
-                    return component_id, "mpn"
+        # Fallback: every token of a catalogue "brand model" occurs in the store title.
+        best = self._match_by_tokens(f"{brand or ''} {model or ''} {title}")
+        if best is not None:
+            return best, "model"
         return None
 
+    def _match_by_tokens(self, text: str) -> int | None:
+        """Most specific catalogue model whose tokens are all present in `text`.
+
+        Rejected when the title carries a variant marker the catalogue model
+        lacks ("RTX 4060 Ti" must not match "RTX 4060"), or when two different
+        components match equally well.
+        """
+        title_tokens = set(normalize_text(text).split())
+        if not title_tokens:
+            return None
+        matches: list[tuple[int, int]] = []
+        for key, component_id in self._model_index().items():
+            tokens = set(key.split())
+            if len(tokens) < 3 or not tokens <= title_tokens:
+                continue
+            if (title_tokens & _VARIANT_MARKERS) - tokens:
+                continue
+            matches.append((len(tokens), component_id))
+        if not matches:
+            return None
+        matches.sort(reverse=True)
+        if len(matches) > 1 and matches[0][0] == matches[1][0] and matches[0][1] != matches[1][1]:
+            return None
+        return matches[0][1]
+
+    def _mpn_index(self) -> dict[str, int]:
+        if self._by_mpn is None:
+            rows = self.db.execute(select(Component.mpn_normalized, Component.id)).all()
+            self._by_mpn = {r.mpn_normalized: r.id for r in rows}
+        return self._by_mpn
+
     def normalize(self, raw: RawOffer) -> NormalizedOffer:
-        """Validate a raw offer and attach it to a component; raises NormalizationError."""
+        """Validate a raw offer and attach it to a component.
+
+        Raises NormalizationError for broken data and SkipOffer for products
+        that are not in the catalogue.
+        """
         price = parse_price(raw.price)
         if price is None:
             raise NormalizationError(f"не удалось разобрать цену: {raw.price!r}")
@@ -137,7 +184,7 @@ class Normalizer:
         match = self.find_component(raw.mpn, raw.brand, raw.model, raw.title)
         if match is None:
             name = raw.mpn or raw.title or f"{raw.brand} {raw.model}"
-            raise NormalizationError(f"товар не найден в каталоге: {name}")
+            raise SkipOffer(f"товара нет в каталоге: {name}")
         component_id, matched_by = match
         seller = " ".join(raw.seller.split()) if raw.seller else None
         return NormalizedOffer(

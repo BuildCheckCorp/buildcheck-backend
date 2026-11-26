@@ -1,0 +1,212 @@
+"""Common parser pipeline: fetch -> parse -> normalize -> save.
+
+A store parser subclasses `BaseParser`, sets `store`, and implements
+`start_urls()` and `parse()`. Everything else (politeness, journal, error
+isolation, saving offers) is inherited. See parsers/registry.py for how a new
+store is plugged in.
+"""
+
+from __future__ import annotations
+
+import logging
+from abc import ABC, abstractmethod
+from datetime import UTC, datetime
+from typing import ClassVar
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.config import Settings, get_settings
+from app.models import Offer, ParserError, ParserRun
+from parsers.http import Fetcher, FetchError
+from parsers.normalizer import NormalizationError, NormalizedOffer, Normalizer, RawOffer, SkipOffer
+
+log = logging.getLogger("parsers")
+
+BLOCK_STATUSES = {401, 403, 429, 451, 503}
+BLOCK_MARKERS = (
+    "captcha",
+    "http 403",
+    "доступ ограничен",
+    "доступ запрещен",
+    "доступ запрещён",
+    "похоже, нет соединения",
+    "подтвердите, что вы не робот",
+    "проверка браузера",
+    "antibot",
+    "qrator",
+)
+
+
+class ParserBlocked(Exception):
+    """The store refused to serve the page (anti-bot page, captcha, 403...)."""
+
+
+class BaseParser(ABC):
+    store: ClassVar[str]
+    title: ClassVar[str]
+    # Render pages in headless Chromium instead of plain HTTP.
+    needs_browser: ClassVar[bool] = False
+    # Stop the whole run after the first block instead of hammering the site.
+    stop_on_block: ClassVar[bool] = True
+
+    def __init__(
+        self,
+        db: Session,
+        fetcher: Fetcher | None = None,
+        normalizer: Normalizer | None = None,
+        settings: Settings | None = None,
+    ) -> None:
+        self.db = db
+        self.settings = settings or get_settings()
+        self.fetcher = fetcher or Fetcher(self.settings)
+        self.normalizer = normalizer or Normalizer(db)
+
+    # ---- store-specific part ----
+
+    @abstractmethod
+    def start_urls(self) -> list[str]:
+        """Pages to visit during a run (listing pages, most useful first)."""
+
+    @abstractmethod
+    def parse(self, html: str, url: str) -> list[RawOffer]:
+        """Extract raw offers from a page. Must not touch the network or the database."""
+
+    def next_page_url(self, html: str, url: str) -> str | None:
+        """URL of the next listing page, if the parser wants to follow pagination."""
+        return None
+
+    def looks_blocked(self, status: int, html: str) -> bool:
+        """True when the response is an anti-bot / error page rather than content."""
+        if status in BLOCK_STATUSES and len(html) < 20_000:
+            return True
+        head = html[:3000].lower()
+        return len(html) < 20_000 and any(marker in head for marker in BLOCK_MARKERS)
+
+    # ---- pipeline steps ----
+
+    def fetch(self, url: str) -> str:
+        """Download a page; raises FetchError or ParserBlocked."""
+        result = self.fetcher.get(url, browser=self.needs_browser)
+        if self.looks_blocked(result.status, result.html):
+            raise ParserBlocked(f"магазин не отдал страницу (HTTP {result.status}, защита от ботов)")
+        if result.status >= 400:
+            raise FetchError(f"HTTP {result.status}")
+        return result.html
+
+    def normalize(self, raw: RawOffer) -> NormalizedOffer:
+        """Match a raw offer with a catalogue component; raises NormalizationError / SkipOffer."""
+        return self.normalizer.normalize(raw)
+
+    def save(self, offer: NormalizedOffer) -> Offer:
+        """Insert or update the store's offer for the component. Marks the price as real."""
+        row = self.db.scalar(
+            select(Offer).where(Offer.component_id == offer.component_id, Offer.store == offer.store)
+        )
+        if row is None:
+            row = Offer(component_id=offer.component_id, store=offer.store)
+            self.db.add(row)
+        row.price = offer.price
+        row.in_stock = offer.in_stock
+        row.url = offer.url
+        row.seller = offer.seller
+        row.is_demo = False
+        row.updated_at = datetime.now(UTC)
+        self.db.flush()
+        return row
+
+    # ---- orchestration ----
+
+    def run(self, run: ParserRun | None = None, trigger: str = "manual") -> ParserRun:
+        """Execute a full update for the store and record it in the journal.
+
+        Never raises: any failure is written to `parser_errors`, and the offers
+        saved before the failure stay in place (the site keeps showing the last
+        known prices).
+        """
+        if run is None:
+            run = ParserRun(store=self.store, trigger=trigger)
+            self.db.add(run)
+        run.status = "running"
+        run.started_at = datetime.now(UTC)
+        run.items_processed = 0
+        run.errors_count = 0
+        self.db.commit()
+
+        pages_ok = 0
+        blocked = False
+        try:
+            queue = list(self.start_urls())
+            visited: set[str] = set()
+            max_pages = max(1, int(self.settings.parser_max_pages_per_run))
+            while queue and len(visited) < max_pages:
+                url = queue.pop(0)
+                if url in visited:
+                    continue
+                visited.add(url)
+                try:
+                    html = self.fetch(url)
+                except ParserBlocked as exc:
+                    self._error(run, str(exc), url)
+                    blocked = True
+                    if self.stop_on_block:
+                        break
+                    continue
+                except FetchError as exc:
+                    self._error(run, str(exc), url)
+                    continue
+                pages_ok += 1
+                try:
+                    raw_offers = self.parse(html, url)
+                except Exception as exc:  # noqa: BLE001 - a layout change must not kill the run
+                    self._error(run, f"не удалось разобрать страницу: {type(exc).__name__}: {exc}", url)
+                    continue
+                if not raw_offers:
+                    self._error(run, "на странице не найдено ни одного товара (изменилась вёрстка?)", url)
+                    continue
+                self._process(run, raw_offers)
+                follow = self.next_page_url(html, url)
+                if follow:
+                    queue.append(follow)
+        except Exception as exc:  # noqa: BLE001
+            log.exception("parser %s crashed", self.store)
+            self.db.rollback()
+            self._error(run, f"внутренняя ошибка парсера: {type(exc).__name__}: {exc}", None)
+        finally:
+            self.fetcher.close()
+
+        if run.items_processed == 0 and (blocked or pages_ok == 0 or run.errors_count > 0):
+            run.status = "failed"
+        elif run.errors_count > 0:
+            run.status = "partial"
+        else:
+            run.status = "success"
+        run.finished_at = datetime.now(UTC)
+        self.db.commit()
+        log.info(
+            "%s: %s, offers saved: %d, errors: %d", self.store, run.status, run.items_processed, run.errors_count
+        )
+        return run
+
+    def _process(self, run: ParserRun, raw_offers: list[RawOffer]) -> None:
+        for raw in raw_offers:
+            try:
+                offer = self.normalize(raw)
+            except SkipOffer:
+                continue
+            except NormalizationError as exc:
+                self._error(run, str(exc), raw.url or None)
+                continue
+            try:
+                self.save(offer)
+                run.items_processed += 1
+                self.db.commit()
+            except Exception as exc:  # noqa: BLE001
+                self.db.rollback()
+                self._error(run, f"не удалось сохранить предложение: {type(exc).__name__}: {exc}", raw.url)
+
+    def _error(self, run: ParserRun, message: str, url: str | None) -> None:
+        log.warning("%s: %s (%s)", self.store, message, url)
+        self.db.add(ParserError(run_id=run.id, message=message[:2000], url=url[:1000] if url else None))
+        run.errors_count += 1
+        self.db.commit()

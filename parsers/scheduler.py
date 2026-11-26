@@ -1,16 +1,129 @@
-"""Parser worker entrypoint (placeholder until the parsers stage)."""
+"""Parser worker: daily scheduled updates + execution of runs queued by the admin.
+
+Started by `docker-entrypoint.sh parser-worker`. The API never runs parsers
+itself: it inserts `parser_runs` rows with status "queued", and this process
+picks them up. Each store runs in isolation, so a failure of one parser does
+not affect the others.
+"""
+
+from __future__ import annotations
 
 import logging
-import time
+from collections.abc import Callable
+from datetime import UTC, datetime
 
-logging.basicConfig(level=logging.INFO, format="%(levelname)s [%(name)s] %(message)s")
+from apscheduler.schedulers.blocking import BlockingScheduler
+from apscheduler.triggers.cron import CronTrigger
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.config import Settings, get_settings
+from app.db import SessionLocal
+from app.models import ParserError, ParserRun
+from parsers.base import BaseParser
+from parsers.registry import PARSERS
+
 log = logging.getLogger("parsers.scheduler")
+
+POLL_SECONDS = 5
+
+
+class ParserScheduler:
+    def __init__(
+        self,
+        session_factory: Callable[[], Session] = SessionLocal,
+        parsers: dict[str, type[BaseParser]] | None = None,
+        settings: Settings | None = None,
+    ) -> None:
+        self.session_factory = session_factory
+        self.parsers = parsers if parsers is not None else PARSERS
+        self.settings = settings or get_settings()
+
+    def enqueue_all(self, trigger: str = "schedule") -> list[int]:
+        """Queue an update for every registered store that has no pending run."""
+        with self.session_factory() as db:
+            busy = set(db.scalars(select(ParserRun.store).where(ParserRun.status.in_(("queued", "running")))))
+            runs = [ParserRun(store=s, trigger=trigger, status="queued") for s in self.parsers if s not in busy]
+            db.add_all(runs)
+            db.commit()
+            return [r.id for r in runs]
+
+    def recover_interrupted(self) -> int:
+        """Mark runs left in "running" by a crashed/restarted worker as failed."""
+        with self.session_factory() as db:
+            stuck = db.scalars(select(ParserRun).where(ParserRun.status == "running")).all()
+            for run in stuck:
+                run.status = "failed"
+                run.finished_at = datetime.now(UTC)
+                run.errors_count += 1
+                db.add(ParserError(run_id=run.id, message="запуск прерван перезапуском обработчика", url=None))
+            db.commit()
+            return len(stuck)
+
+    def process_queue(self) -> int:
+        """Execute all queued runs, oldest first. Returns the number of runs executed."""
+        executed = 0
+        while True:
+            with self.session_factory() as db:
+                run = db.scalar(
+                    select(ParserRun).where(ParserRun.status == "queued").order_by(ParserRun.id).limit(1)
+                )
+                if run is None:
+                    return executed
+                self.execute(db, run)
+                executed += 1
+
+    def execute(self, db: Session, run: ParserRun) -> ParserRun:
+        """Run one store's parser; any failure ends up in the journal, never propagates."""
+        parser_cls = self.parsers.get(run.store)
+        if parser_cls is None:
+            run.status = "failed"
+            run.started_at = run.finished_at = datetime.now(UTC)
+            run.errors_count = 1
+            db.add(ParserError(run_id=run.id, message=f"для магазина {run.store} нет парсера", url=None))
+            db.commit()
+            return run
+        try:
+            return parser_cls(db, settings=self.settings).run(run)
+        except Exception as exc:  # noqa: BLE001 - last line of defence, BaseParser.run should not raise
+            log.exception("parser %s failed outside its own error handling", run.store)
+            db.rollback()
+            run = db.get(ParserRun, run.id)
+            run.status = "failed"
+            run.finished_at = datetime.now(UTC)
+            run.errors_count += 1
+            db.add(ParserError(run_id=run.id, message=f"сбой парсера: {type(exc).__name__}: {exc}", url=None))
+            db.commit()
+            return run
+
+    def start(self) -> None:
+        """Block forever: daily cron job + queue polling."""
+        self.recover_interrupted()
+        scheduler = BlockingScheduler(timezone=self.settings.parser_timezone)
+        scheduler.add_job(
+            self.enqueue_all,
+            CronTrigger(hour=self.settings.parser_schedule_hour, minute=self.settings.parser_schedule_minute),
+            id="daily-update",
+            misfire_grace_time=3600,
+            coalesce=True,
+        )
+        scheduler.add_job(
+            self.process_queue, "interval", seconds=POLL_SECONDS, id="queue", max_instances=1, coalesce=True
+        )
+        log.info(
+            "parser worker started: stores=%s, daily update at %02d:%02d %s",
+            ", ".join(self.parsers),
+            self.settings.parser_schedule_hour,
+            self.settings.parser_schedule_minute,
+            self.settings.parser_timezone,
+        )
+        scheduler.start()
 
 
 def main() -> None:
-    log.info("parser worker started (no parsers registered yet)")
-    while True:
-        time.sleep(3600)
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s [%(name)s] %(message)s")
+    logging.getLogger("apscheduler").setLevel(logging.WARNING)
+    ParserScheduler().start()
 
 
 if __name__ == "__main__":
