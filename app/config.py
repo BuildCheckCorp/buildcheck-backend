@@ -28,7 +28,7 @@ class Settings(BaseSettings):
     parser_delay_seconds: float = 3.0
     parser_timeout_seconds: float = 20.0
     # Upper bound of pages one store run may request.
-    parser_max_pages_per_run: int = 40
+    parser_max_pages_per_run: int = 100
     parser_use_browser: bool = True
     parser_schedule_hour: int = 4
     parser_schedule_minute: int = 0

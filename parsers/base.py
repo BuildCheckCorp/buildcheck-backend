@@ -17,7 +17,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.config import Settings, get_settings
-from app.models import Offer, ParserError, ParserRun
+from app.models import Component, Offer, ParserError, ParserRun
 from parsers.http import Fetcher, FetchError
 from parsers.normalizer import NormalizationError, NormalizedOffer, Normalizer, RawOffer, SkipOffer
 
@@ -71,6 +71,17 @@ class BaseParser(ABC):
     @abstractmethod
     def parse(self, html: str, url: str) -> list[RawOffer]:
         """Extract raw offers from a page. Must not touch the network or the database."""
+
+    def stale_components(self) -> list[Component]:
+        """Catalogue components ordered so that the ones whose price in this store
+        is missing or oldest come first (for parsers that search per product)."""
+        return list(
+            self.db.scalars(
+                select(Component)
+                .outerjoin(Offer, (Offer.component_id == Component.id) & (Offer.store == self.store))
+                .order_by(Offer.is_demo.desc().nulls_first(), Offer.updated_at.asc(), Component.id)
+            )
+        )
 
     def next_page_url(self, html: str, url: str) -> str | None:
         """URL of the next listing page, if the parser wants to follow pagination."""

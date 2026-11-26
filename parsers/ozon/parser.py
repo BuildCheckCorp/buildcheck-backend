@@ -33,7 +33,7 @@ from urllib.parse import quote, urljoin
 from bs4 import BeautifulSoup
 from sqlalchemy import select
 
-from app.models import Component, Offer, TrustedSeller
+from app.models import TrustedSeller
 from app.services.prices import normalize_seller
 from parsers.base import BaseParser
 from parsers.normalizer import NormalizedOffer, RawOffer, SkipOffer
@@ -61,12 +61,7 @@ class OzonParser(BaseParser):
 
     def start_urls(self) -> list[str]:
         """Search pages for catalogue components, least recently updated first."""
-        rows = self.db.execute(
-            select(Component.mpn, Offer.updated_at)
-            .outerjoin(Offer, (Offer.component_id == Component.id) & (Offer.store == self.store))
-            .order_by(Offer.updated_at.asc().nulls_first(), Component.id)
-        ).all()
-        return [f"{BASE_URL}/search/?text={quote(row.mpn)}" for row in rows]
+        return [f"{BASE_URL}/search/?text={quote(c.mpn)}" for c in self.stale_components()]
 
     def parse(self, html: str, url: str) -> list[RawOffer]:
         soup = BeautifulSoup(html, "lxml")

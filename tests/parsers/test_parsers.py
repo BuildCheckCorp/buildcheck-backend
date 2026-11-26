@@ -195,6 +195,31 @@ def test_citilink_pagination(db) -> None:
     assert parser.next_page_url(html, base) == base + "?p=2"
     assert parser.next_page_url(html, base + "?p=2") is None  # pages_per_category = 2
     assert parser.next_page_url("<html></html>", base) is None
+    assert parser.next_page_url(html, "https://www.citilink.ru/search/?text=x") is None
+    assert base in parser.category_urls()
+
+
+def test_citilink_searches_stale_components_first(db, make_component) -> None:
+    from datetime import UTC, datetime, timedelta
+
+    fresh = make_component("cpu", brand="AMD", model="Ryzen 5 7600X", prices={"citilink": 100})
+    demo = make_component("cpu", brand="Intel", model="Core i5-12400F", prices={"citilink": 100})
+    none = make_component("gpu", brand="MSI", model="RTX 4060", prices={"dns": 100})
+    old = make_component("ram", brand="Kingston", model="Fury Beast", prices={"citilink": 100})
+    now = datetime.now(UTC)
+    for component, age in ((fresh, 0), (old, 5)):
+        offer = component.offers[0]
+        offer.is_demo, offer.updated_at = False, now - timedelta(days=age)
+    db.commit()
+
+    urls = CitilinkParser(db, fetcher=FakeFetcher()).start_urls()
+    assert urls == [
+        "https://www.citilink.ru/search/?text=MSI%20RTX%204060",  # no Citilink price at all
+        "https://www.citilink.ru/search/?text=Intel%20Core%20i5-12400F",  # demo price
+        "https://www.citilink.ru/search/?text=Kingston%20Fury%20Beast",  # oldest real price
+        "https://www.citilink.ru/search/?text=AMD%20Ryzen%205%207600X",
+    ]
+    assert none.id and demo.id
 
 
 def test_citilink_run_saves_matched_offers(db, make_component) -> None:

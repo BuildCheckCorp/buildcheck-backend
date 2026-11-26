@@ -9,7 +9,7 @@ code in square brackets on category pages, after " / " on search pages).
 from __future__ import annotations
 
 import re
-from urllib.parse import urljoin
+from urllib.parse import quote, urljoin
 
 from bs4 import BeautifulSoup, Tag
 
@@ -44,6 +44,10 @@ def split_title(title: str) -> tuple[str, str | None]:
     return title, None
 
 
+def search_url(text: str) -> str:
+    return f"{BASE_URL}/search/?text={quote(text)}"
+
+
 class CitilinkParser(BaseParser):
     store = "citilink"
     title = "Ситилинк"
@@ -51,6 +55,15 @@ class CitilinkParser(BaseParser):
     pages_per_category = 2
 
     def start_urls(self) -> list[str]:
+        """One search per catalogue component ("brand model"), stalest prices first.
+
+        Searching is far more precise than walking category listings, where the
+        catalogue's models are scattered over dozens of pages.
+        """
+        return [search_url(f"{c.brand} {c.model}") for c in self.stale_components()]
+
+    def category_urls(self) -> list[str]:
+        """Category listings (same card markup); useful for discovering new products."""
         return [BASE_URL + path for path in CATEGORY_PATHS]
 
     def parse(self, html: str, url: str) -> list[RawOffer]:
@@ -80,6 +93,8 @@ class CitilinkParser(BaseParser):
         )
 
     def next_page_url(self, html: str, url: str) -> str | None:
+        if "/search/" in url:
+            return None  # the first results page is enough for an exact model query
         current = int(m.group(1)) if (m := re.search(r"[?&]p=(\d+)", url)) else 1
         if current >= self.pages_per_category:
             return None
