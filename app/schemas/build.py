@@ -13,18 +13,23 @@ class ItemIn(BaseModel):
     qty: int = Field(1, ge=1, le=8)
 
 
+def merge_duplicate_items(items: list[ItemIn]) -> list[ItemIn]:
+    """Lines with the same component are summed; the per-part limit still applies."""
+    merged: dict[int, int] = {}
+    for item in items:
+        merged[item.component_id] = merged.get(item.component_id, 0) + item.qty
+    if any(q > 8 for q in merged.values()):
+        raise ValueError("Количество одной детали не может быть больше 8")
+    return [ItemIn(component_id=cid, qty=qty) for cid, qty in merged.items()]
+
+
 class ItemsIn(BaseModel):
     items: list[ItemIn] = Field(max_length=30)
 
     @field_validator("items")
     @classmethod
     def _merge_duplicates(cls, items: list[ItemIn]) -> list[ItemIn]:
-        merged: dict[int, int] = {}
-        for item in items:
-            merged[item.component_id] = merged.get(item.component_id, 0) + item.qty
-        if any(q > 8 for q in merged.values()):
-            raise ValueError("Количество одной детали не может быть больше 8")
-        return [ItemIn(component_id=cid, qty=qty) for cid, qty in merged.items()]
+        return merge_duplicate_items(items)
 
 
 # ---- compatibility ----
@@ -100,6 +105,11 @@ class BuildUpdateIn(BaseModel):
     name: str | None = Field(None, min_length=1, max_length=120)
     items: list[ItemIn] | None = Field(None, max_length=30)
 
+    @field_validator("items")
+    @classmethod
+    def _merge_duplicates(cls, items: list[ItemIn] | None) -> list[ItemIn] | None:
+        return None if items is None else merge_duplicate_items(items)
+
 
 class BuildItemQtyIn(BaseModel):
     qty: int = Field(1, ge=1, le=8)
@@ -145,6 +155,13 @@ class ShareOut(BaseModel):
 
 class RecommendationIn(ItemsIn):
     category: CategoryCode
+    replace_component_id: int | None = Field(
+        None,
+        description=(
+            "Part of the build the candidate would replace. Without it the candidate replaces the "
+            "whole category for single-part categories and is ADDED for memory and storage."
+        ),
+    )
     q: str | None = Field(None, max_length=100)
     brands: list[str] = Field(default_factory=list, max_length=20)
     only_compatible: bool = False

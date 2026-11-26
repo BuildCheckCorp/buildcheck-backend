@@ -1,0 +1,290 @@
+"""Regression tests for defects found in code review."""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime, timedelta
+from decimal import Decimal
+
+import pytest
+from sqlalchemy import select
+
+from app.config import Settings
+from app.db import SessionLocal
+from app.models import Offer, ParserError, ParserRun, TrustedSeller, User
+from app.services.users import UserService
+from parsers.base import BaseParser
+from parsers.http import FetchResult
+from parsers.normalizer import RawOffer
+from parsers.ozon.parser import OzonParser
+from parsers.scheduler import ParserScheduler
+
+# ---------- builds ----------
+
+
+def _build(client, headers, items) -> dict:
+    response = client.post("/api/builds", json={"name": "Тест", "items": items}, headers=headers)
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+def test_replace_with_part_already_in_build_merges_quantities(client, register, make_component) -> None:
+    headers = register()["headers"]
+    kit_a, kit_b = make_component("ram"), make_component("ram")
+    build = _build(client, headers, [{"component_id": kit_a.id, "qty": 2}, {"component_id": kit_b.id, "qty": 1}])
+    body = client.post(
+        f"/api/builds/{build['id']}/items/{kit_a.id}/replace", json={"new_component_id": kit_b.id}, headers=headers
+    ).json()
+    assert [(i["component"]["id"], i["qty"]) for i in body["items"]] == [(kit_b.id, 3)]
+
+
+def test_update_merges_duplicate_lines_like_create(client, register, make_component) -> None:
+    headers = register()["headers"]
+    ram = make_component("ram")
+    duplicated = [{"component_id": ram.id, "qty": 2}, {"component_id": ram.id, "qty": 3}]
+    created = _build(client, headers, duplicated)
+    assert created["items"][0]["qty"] == 5
+    updated = client.put(f"/api/builds/{created['id']}", json={"items": duplicated}, headers=headers).json()
+    assert updated["items"][0]["qty"] == 5
+    too_many = [{"component_id": ram.id, "qty": 5}, {"component_id": ram.id, "qty": 5}]
+    assert client.put(f"/api/builds/{created['id']}", json={"items": too_many}, headers=headers).status_code == 422
+
+
+def test_huge_page_number_is_rejected_not_crashing(client, admin_headers) -> None:
+    assert client.get("/api/components", params={"page": 10**20}).status_code == 422
+    assert client.get("/api/admin/parsers/runs", params={"page": 10**20}, headers=admin_headers).status_code == 422
+
+
+# ---------- accounts ----------
+
+
+def test_admin_email_of_foreign_account_is_not_promoted(register, db) -> None:
+    register("boss@example.com", "attacker-password")
+    with pytest.raises(RuntimeError, match="refusing"):
+        UserService(db).ensure_admin("boss@example.com", "operator-password")
+    db.expire_all()
+    assert db.scalar(select(User.role).where(User.email == "boss@example.com")) == "user"
+    # the operator's own account (same password) is promoted
+    assert UserService(db).ensure_admin("boss@example.com", "attacker-password").role == "admin"
+
+
+def test_refresh_token_is_single_use_at_database_level(client, register, db) -> None:
+    token = register()["tokens"]["refresh_token"]
+    with SessionLocal() as first, SessionLocal() as second:
+        user, _ = UserService(first).refresh(token)
+        assert user.email == "user@example.com"
+        from app.errors import AuthError
+
+        with pytest.raises(AuthError):
+            UserService(second).refresh(token)
+
+
+def test_production_refuses_development_secrets() -> None:
+    weak = Settings(environment="production", jwt_secret="dev-only-change-me", admin_password="admin12345")
+    assert weak.insecure_defaults() == ["JWT_SECRET", "ADMIN_PASSWORD"]
+    with pytest.raises(RuntimeError, match="JWT_SECRET"):
+        weak.assert_production_ready()
+    Settings(environment="development", jwt_secret="dev-only-change-me").assert_production_ready()
+    Settings(
+        environment="production", jwt_secret="k" * 48, admin_password="a-long-unique-password"
+    ).assert_production_ready()
+
+
+def test_default_admin_can_log_in(client, db) -> None:
+    """The out-of-the-box administrator address must pass e-mail validation."""
+    defaults = Settings(_env_file=None)
+    UserService(db).ensure_admin(defaults.admin_email, "some-admin-password")
+    response = client.post("/api/auth/login", json={"email": defaults.admin_email, "password": "some-admin-password"})
+    assert response.status_code == 200, response.text
+    assert response.json()["user"]["role"] == "admin"
+    with pytest.raises(RuntimeError, match="not a valid e-mail"):
+        UserService(db).ensure_admin("admin@buildcheck.local", "some-admin-password")
+
+
+def test_validation_messages_are_russian(client) -> None:
+    def detail(payload: dict) -> str:
+        response = client.post("/api/auth/register", json=payload)
+        assert response.status_code == 422
+        return response.json()["detail"]
+
+    assert detail({"email": "nope", "password": "password123", "consent": True}) == "Адрес почты: указан неверно"
+    assert detail({"email": "a@example.com", "password": "123", "consent": True}) == (
+        "Пароль: слишком короткое значение (не меньше 8 символов)"
+    )
+    assert detail({"password": "password123", "consent": True}) == "Адрес почты: обязательное поле"
+    many = client.post("/api/compat/check", json={"items": [{"component_id": 1, "qty": 99}]}).json()["detail"]
+    assert many == "Количество: значение должно быть не больше 8"
+    merged = client.post(
+        "/api/compat/check", json={"items": [{"component_id": 1, "qty": 5}, {"component_id": 1, "qty": 5}]}
+    ).json()["detail"]
+    assert "не может быть больше 8" in merged
+    for text in (many, merged):
+        assert not any(word in text.lower() for word in ("value", "input", "should", "error"))
+
+
+def test_missing_components_are_listed_in_error_body(client, make_component) -> None:
+    cpu = make_component("cpu")
+    response = client.post(
+        "/api/configurator/evaluate", json={"items": [{"component_id": cpu.id}, {"component_id": 777001}, {"component_id": 777002}]}
+    )
+    assert response.status_code == 422
+    assert response.json()["missing_component_ids"] == [777001, 777002]
+
+
+# ---------- recommendations for multi-part categories ----------
+
+
+def _recommend(client, payload: dict) -> dict[int, dict]:
+    body = client.post("/api/recommendations", json=payload).json()
+    return {i["component"]["id"]: i for i in body["items"]}
+
+
+def test_memory_recommendations_count_kits_already_in_build(client, make_component) -> None:
+    board = make_component("motherboard", mem_slots=4, max_mem=64)
+    kit = make_component("ram", modules=2, capacity=32)
+    small = make_component("ram", modules=2, capacity=16)
+    four = make_component("ram", modules=4, capacity=32)
+    items = [{"component_id": board.id}, {"component_id": kit.id}]
+
+    adding = _recommend(client, {"category": "ram", "items": items})
+    assert adding[small.id]["compatible"] is True  # 4 sticks, 48 GB
+    assert adding[four.id]["compatible"] is False  # 6 sticks in 4 slots
+    assert any("слот" in r for r in adding[four.id]["reasons"])
+    assert adding[kit.id]["compatible"] is True  # a second identical kit: 4 sticks, 64 GB
+
+    replacing = _recommend(client, {"category": "ram", "items": items, "replace_component_id": kit.id})
+    assert replacing[four.id]["compatible"] is True  # the old kit goes away
+
+
+def test_storage_recommendations_respect_m2_slots(client, make_component) -> None:
+    board = make_component("motherboard", m2_slots=1, sata_ports=2)
+    nvme = make_component("storage", interface="M.2 NVMe")
+    nvme2 = make_component("storage", interface="M.2 NVMe")
+    sata = make_component("storage", interface="SATA")
+    result = _recommend(client, {"category": "storage", "items": [{"component_id": board.id}, {"component_id": nvme.id}]})
+    assert result[nvme2.id]["compatible"] is False
+    assert result[sata.id]["compatible"] is True
+
+
+# ---------- parsers ----------
+
+
+def test_empty_search_result_is_not_an_error(db, make_component) -> None:
+    from parsers.citilink.parser import CitilinkParser
+
+    make_component("cpu", brand="AMD", model="Ryzen 5 7600X", prices={"citilink": 100})
+
+    class Empty:
+        def get(self, url, browser=False, wait_selector=None):
+            return FetchResult(url=url, status=200, html="<html><body>" + "x" * 30_000 + "</body></html>")
+
+        def close(self):
+            pass
+
+    run = CitilinkParser(db, fetcher=Empty()).run()
+    assert run.status == "success" and run.errors_count == 0 and run.items_processed == 0
+
+
+class ListingParser(BaseParser):
+    """Page text: 'MPN:price:stock' tokens separated by spaces."""
+
+    store = "citilink"
+    title = "test"
+
+    def start_urls(self) -> list[str]:
+        return ["https://shop.test/1", "https://shop.test/2"]
+
+    def parse(self, html: str, url: str) -> list[RawOffer]:
+        offers = []
+        for token in html.split():
+            mpn, price, stock = token.split(":")
+            offers.append(RawOffer(store=self.store, url=f"{url}#{price}", mpn=mpn, price=price, in_stock=stock == "y"))
+        return offers
+
+
+class Pages:
+    def __init__(self, pages: dict[str, str]) -> None:
+        self.pages = pages
+
+    def get(self, url: str, browser: bool = False, wait_selector: str | None = None) -> FetchResult:
+        return FetchResult(url=url, status=200, html=self.pages[url])
+
+    def close(self) -> None:
+        pass
+
+
+def test_best_offer_per_component_wins_not_the_last_one(db, make_component) -> None:
+    part = make_component("cpu", mpn="AAA-1", prices={})
+    other = make_component("cpu", mpn="BBB-2", prices={})
+    pages = Pages(
+        {
+            # cheaper in-stock card first, then a dearer one and an out-of-stock one
+            "https://shop.test/1": "AAA-1:18350:y AAA-1:21000:y AAA-1:15000:n BBB-2:500:n",
+            # a later page lists the product again at a worse price
+            "https://shop.test/2": "AAA-1:19990:y BBB-2:700:y",
+        }
+    )
+    run = ListingParser(db, fetcher=pages).run()
+    db.expire_all()
+    offers = {o.component_id: o for o in db.scalars(select(Offer))}
+    assert offers[part.id].price == Decimal("18350.00") and offers[part.id].in_stock is True
+    assert offers[part.id].url.endswith("#18350")
+    # in stock beats an earlier out-of-stock card
+    assert offers[other.id].price == Decimal("700.00") and offers[other.id].in_stock is True
+    assert run.items_processed == 2 and run.status == "success"
+
+
+def test_ozon_marks_known_offer_out_of_stock(db, make_component) -> None:
+    db.add(TrustedSeller(name="DNS", name_normalized="dns"))
+    db.commit()
+    part = make_component("cpu", mpn="100-100001084WOF", prices={"ozon": 47000})
+    fresh = make_component("cpu", mpn="NEW-1", prices={})
+    parser = OzonParser(db, fetcher=Pages({}))
+    gone = RawOffer(
+        store="ozon", url="https://www.ozon.ru/product/x/", mpn="100-100001084WOF", price=47800, seller="DNS", in_stock=False
+    )
+    parser.save(parser.normalize(gone))
+    db.commit()
+    db.expire_all()
+    saved = db.scalar(select(Offer).where(Offer.component_id == part.id))
+    assert saved.in_stock is False
+    # an out-of-stock product that was never offered is still not collected
+    from parsers.normalizer import SkipOffer
+
+    gone.mpn = "NEW-1"
+    with pytest.raises(SkipOffer):
+        parser.normalize(gone)
+    assert fresh.id
+
+
+def test_stale_running_run_is_closed_and_does_not_block(db, client, admin_headers) -> None:
+    stuck = ParserRun(store="dns", status="running", started_at=datetime.now(UTC) - timedelta(hours=5))
+    alive = ParserRun(store="ozon", status="running", started_at=datetime.now(UTC) - timedelta(minutes=5))
+    db.add_all([stuck, alive])
+    db.commit()
+
+    # the admin can queue the store whose run is dead, but not the one really running
+    queued = client.post("/api/admin/parsers/run", json={"store": None}, headers=admin_headers).json()
+    assert sorted(r["store"] for r in queued) == ["citilink", "dns"]
+
+    scheduler = ParserScheduler(SessionLocal, {})
+    assert scheduler.close_stale_runs() == 1
+    db.expire_all()
+    assert db.get(ParserRun, stuck.id).status == "failed"
+    assert db.get(ParserRun, alive.id).status == "running"
+    assert "таймаут" in db.scalar(select(ParserError.message).where(ParserError.run_id == stuck.id))
+
+
+def test_queued_run_is_claimed_before_execution(db) -> None:
+    seen: list[str] = []
+
+    class Recording(ListingParser):
+        def run(self, run=None, trigger="manual"):
+            seen.append(run.status)
+            run.status = "success"
+            self.db.commit()
+            return run
+
+    db.add(ParserRun(store="citilink", status="queued"))
+    db.commit()
+    assert ParserScheduler(SessionLocal, {"citilink": Recording}).process_queue() == 1
+    assert seen == ["running"]

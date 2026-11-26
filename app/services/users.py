@@ -2,7 +2,8 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from sqlalchemy import select
+from email_validator import EmailNotValidError, validate_email
+from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -80,11 +81,29 @@ class UserService:
 
     def refresh(self, refresh_token: str) -> tuple[User, TokenPair]:
         """Rotate a refresh token: the old one is revoked, a new pair is issued."""
-        record = self._active_refresh_record(refresh_token)
-        user = self.db.get(User, record.user_id)
+        try:
+            payload = decode_token(refresh_token, "refresh")
+        except TokenError as exc:
+            raise AuthError("Сессия истекла, войдите заново") from exc
+        # Revoke-and-fetch in ONE statement: of two concurrent requests with the
+        # same token only one gets a row back, so a token cannot be forked.
+        user_id = self.db.scalar(
+            update(RefreshToken)
+            .where(
+                RefreshToken.jti == payload.get("jti"),
+                RefreshToken.revoked_at.is_(None),
+                RefreshToken.expires_at > func.now(),
+            )
+            .values(revoked_at=func.now())
+            .returning(RefreshToken.user_id)
+        )
+        if user_id is None:
+            self.db.rollback()
+            raise AuthError("Сессия истекла, войдите заново")
+        user = self.db.get(User, user_id)
         if not user:
+            self.db.rollback()
             raise AuthError("Сессия недействительна, войдите заново")
-        record.revoked_at = datetime.now(UTC)
         return user, self.issue_tokens(user)
 
     def logout(self, refresh_token: str) -> None:
@@ -104,13 +123,26 @@ class UserService:
 
     def ensure_admin(self, email: str, password: str) -> User:
         """Create the administrator from settings if it does not exist yet."""
+        try:
+            validate_email(email, check_deliverability=False)
+        except EmailNotValidError as exc:
+            # Fail at start-up, not at the first login attempt.
+            raise RuntimeError(f"ADMIN_EMAIL {email!r} is not a valid e-mail address: {exc}") from exc
         user = self.get_by_email(email)
-        if user:
-            if user.role != "admin":
-                user.role = "admin"
-                self.db.commit()
-            return user
-        return self.register(email, password, consent=True, role="admin")
+        if user is None:
+            return self.register(email, password, consent=True, role="admin")
+        if user.role != "admin":
+            # Registration does not verify e-mail ownership, so an existing ordinary
+            # account with this address is promoted only if it proves to be the
+            # operator's own (same password as configured).
+            if not verify_password(password, user.password_hash):
+                raise RuntimeError(
+                    f"ADMIN_EMAIL {user.email} belongs to an existing non-admin account with a "
+                    "different password; refusing to grant it administrator rights"
+                )
+            user.role = "admin"
+            self.db.commit()
+        return user
 
     def _active_refresh_record(self, refresh_token: str) -> RefreshToken:
         try:

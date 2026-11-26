@@ -113,7 +113,9 @@ class Fetcher:
             response = self._session.get(url, timeout=self.settings.parser_timeout_seconds)
         except requests.RequestException as exc:
             raise FetchError(f"ошибка сети: {type(exc).__name__}: {exc}") from exc
-        response.encoding = response.encoding or "utf-8"
+        if "charset" not in response.headers.get("content-type", "").lower():
+            # requests assumes ISO-8859-1 for text/html without a charset, which garbles Cyrillic
+            response.encoding = response.apparent_encoding or "utf-8"
         return FetchResult(url=response.url, status=response.status_code, html=response.text)
 
     def _get_with_browser(self, url: str, wait_selector: str | None = None) -> FetchResult:

@@ -1,8 +1,9 @@
 from __future__ import annotations
 
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import case, func, select
+from sqlalchemy import and_, case, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
@@ -14,6 +15,8 @@ from app.services.prices import normalize_seller
 
 RULE_CLASSES = {rule.code: rule for rule in ALL_RULES}
 ACTIVE_STATUSES = ("queued", "running")
+# Keep in sync with parsers.scheduler.STALE_AFTER.
+STALE_AFTER = timedelta(hours=2)
 
 
 class AdminService:
@@ -31,8 +34,18 @@ class AdminService:
         queued/running update is not queued twice.
         """
         stores = [store] if store else list(STORES)
+        # A run "running" for hours is dead (the worker closes it on its next poll)
+        # and must not block new requests.
+        alive_since = datetime.now(UTC) - STALE_AFTER
         busy = set(
-            self.db.scalars(select(ParserRun.store).where(ParserRun.status.in_(ACTIVE_STATUSES)))
+            self.db.scalars(
+                select(ParserRun.store).where(
+                    or_(
+                        ParserRun.status == "queued",
+                        and_(ParserRun.status == "running", ParserRun.started_at >= alive_since),
+                    )
+                )
+            )
         )
         runs = [ParserRun(store=s, trigger="manual", status="queued") for s in stores if s not in busy]
         if not runs:

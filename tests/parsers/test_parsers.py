@@ -422,6 +422,8 @@ def test_empty_page_is_reported(db) -> None:
 class FakeResponse:
     def __init__(self, text: str = "", status_code: int = 200, url: str = "") -> None:
         self.text, self.status_code, self.url, self.encoding = text, status_code, url, "utf-8"
+        self.headers = {"content-type": "text/html; charset=utf-8"}
+        self.apparent_encoding = "utf-8"
 
 
 class FakeSession:

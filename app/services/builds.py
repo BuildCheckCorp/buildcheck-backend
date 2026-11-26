@@ -22,6 +22,7 @@ from app.services.prices import PriceService
 
 MAX_BUILDS_PER_USER = 100
 MAX_ITEMS_PER_BUILD = 30
+MAX_QTY = 8
 
 
 class BuildService:
@@ -46,7 +47,9 @@ class BuildService:
         components = self.catalog.get_many([i.component_id for i in items])
         missing = [i.component_id for i in items if i.component_id not in components]
         if missing:
-            raise ValidationFailed(f"Детали не найдены: {', '.join(map(str, missing))}")
+            raise ValidationFailed(
+                f"Детали не найдены: {', '.join(map(str, missing))}", missing_component_ids=missing
+            )
         return [(components[i.component_id], i.qty) for i in items]
 
     def evaluate(self, items: list[tuple[Component, int]]) -> EvaluationOut:
@@ -192,6 +195,8 @@ class BuildService:
         if new_component_id != component_id:
             duplicate = next((i for i in build.items if i.component_id == new_component_id), None)
             if duplicate:
+                # the new part is already in the build: merge the quantities
+                duplicate.qty = min(MAX_QTY, duplicate.qty + existing.qty)
                 build.items.remove(existing)
             else:
                 qty = existing.qty

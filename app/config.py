@@ -1,10 +1,17 @@
 from functools import lru_cache
+from typing import Literal
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
+PLACEHOLDERS = {"change-me", "changeme", "admin12345", "password", "secret", ""}
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    # "production" makes the application refuse to start with development secrets.
+    environment: Literal["development", "production"] = "development"
 
     database_url: str = "postgresql+psycopg://buildcheck:buildcheck@localhost:5432/buildcheck"
 
@@ -13,7 +20,9 @@ class Settings(BaseSettings):
     access_token_ttl_minutes: int = 15
     refresh_token_ttl_days: int = 30
 
-    admin_email: str = "admin@buildcheck.local"
+    # Must be a deliverable-looking address: reserved domains such as .local are
+    # rejected by e-mail validation and the administrator could not log in.
+    admin_email: str = "admin@buildcheck.example.com"
     admin_password: str = "admin12345"
 
     # Comma-separated list of allowed origins.
@@ -37,6 +46,25 @@ class Settings(BaseSettings):
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+    def insecure_defaults(self) -> list[str]:
+        """Names of secrets that still have a development / placeholder value."""
+        problems = []
+        secret = self.jwt_secret
+        if secret.startswith("dev-only") or secret in PLACEHOLDERS or len(secret) < 32:
+            problems.append("JWT_SECRET")
+        if self.admin_password in PLACEHOLDERS or len(self.admin_password) < 10:
+            problems.append("ADMIN_PASSWORD")
+        return problems
+
+    def assert_production_ready(self) -> None:
+        """In production refuse to start with development secrets (forgeable admin tokens)."""
+        problems = self.insecure_defaults()
+        if self.environment == "production" and problems:
+            raise RuntimeError(
+                "ENVIRONMENT=production but these settings still have development values: "
+                + ", ".join(problems)
+            )
 
 
 @lru_cache

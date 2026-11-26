@@ -192,6 +192,13 @@ def run(db: Session, with_demo: bool | None = None) -> None:
 
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s [%(name)s] %(message)s")
+    settings = get_settings()
+    settings.assert_production_ready()
+    if settings.insecure_defaults():
+        log.warning(
+            "development values in use for: %s. Set real ones and ENVIRONMENT=production before deploying.",
+            ", ".join(settings.insecure_defaults()),
+        )
     with SessionLocal() as db:
         run(db)
 

@@ -47,7 +47,7 @@ def list_parser_runs(
     admin: AdminDep,
     store: StoreCode | None = None,
     status_filter: Annotated[RunStatus | None, Query(alias="status")] = None,
-    page: Annotated[int, Query(ge=1)] = 1,
+    page: Annotated[int, Query(ge=1, le=10_000)] = 1,
     page_size: Annotated[int, Query(ge=1, le=100)] = 20,
 ) -> ParserRunPage:
     rows, total = admin.list_runs(store, status_filter, page, page_size)

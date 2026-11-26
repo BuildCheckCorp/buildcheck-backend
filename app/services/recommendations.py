@@ -10,6 +10,9 @@ from app.services.compat import CompatService, to_part
 from app.services.prices import PriceService
 
 
+MULTI_PART_CATEGORIES = ("ram", "storage")
+
+
 class RecommendationService:
     """Rule-based suggestions: parts of a category that fit the current build,
     compatible ones first, cheapest first. No machine learning involved."""
@@ -44,29 +47,39 @@ class RecommendationService:
         candidates = list(self.db.scalars(stmt))
 
         engine = self.compat.engine()
-        # The candidate replaces whatever the build has in this category.
-        others = [to_part(c, qty) for c, qty in build if c.category != request.category]
+        if request.replace_component_id is not None:
+            # replacing one specific line (e.g. one of two memory kits)
+            kept = [(c, qty) for c, qty in build if c.id != request.replace_component_id]
+        elif request.category in MULTI_PART_CATEGORIES:
+            # memory and storage are added next to what is already there, so slot
+            # and capacity limits are judged against the whole set
+            kept = list(build)
+        else:
+            # single-part categories: the candidate replaces the current part
+            kept = [(c, qty) for c, qty in build if c.category != request.category]
 
-        ranked: list[tuple[tuple, RecommendationItem]] = []
+        ranked: list[tuple[tuple, Component, list[str]]] = []
         for candidate in candidates:
             best = self.prices.best_offer(candidate)
             if request.in_stock_only and best is None:
                 continue
-            report = engine.check([*others, to_part(candidate)])
+            others = [to_part(c, qty) for c, qty in kept if c.id != candidate.id]
+            already = next((qty for c, qty in kept if c.id == candidate.id), 0)
+            report = engine.check([*others, to_part(candidate, already + 1 if already else 1)])
             reasons = [i.message for i in report.errors if candidate.id in i.component_ids]
-            compatible = not reasons
-            if request.only_compatible and not compatible:
+            if request.only_compatible and reasons:
                 continue
-            item = RecommendationItem(
-                component=self.catalog.to_out(candidate), compatible=compatible, reasons=reasons
-            )
             price_key = float(best.price) if best else float("inf")
-            ranked.append(((not compatible, price_key, candidate.title.lower()), item))
+            ranked.append(((bool(reasons), price_key, candidate.title.lower()), candidate, reasons))
 
-        ranked.sort(key=lambda pair: pair[0])
-        items = [item for _, item in ranked]
+        ranked.sort(key=lambda row: row[0])
+        # Full cards are built only for the requested page.
+        page = ranked[request.offset : request.offset + request.limit]
         return RecommendationOut(
-            items=items[request.offset : request.offset + request.limit],
-            total=len(items),
-            compatible_total=sum(1 for i in items if i.compatible),
+            items=[
+                RecommendationItem(component=self.catalog.to_out(c), compatible=not reasons, reasons=reasons)
+                for _, c, reasons in page
+            ],
+            total=len(ranked),
+            compatible_total=sum(1 for _, _, reasons in ranked if not reasons),
         )

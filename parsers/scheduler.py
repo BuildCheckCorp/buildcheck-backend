@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from apscheduler.schedulers.blocking import BlockingScheduler
 from apscheduler.triggers.cron import CronTrigger
@@ -26,6 +26,8 @@ from parsers.registry import PARSERS
 log = logging.getLogger("parsers.scheduler")
 
 POLL_SECONDS = 5
+# A full store update takes minutes; anything "running" this long is dead.
+STALE_AFTER = timedelta(hours=2)
 
 
 class ParserScheduler:
@@ -49,7 +51,11 @@ class ParserScheduler:
             return [r.id for r in runs]
 
     def recover_interrupted(self) -> int:
-        """Mark runs left in "running" by a crashed/restarted worker as failed."""
+        """Mark runs left in "running" by a crashed/restarted worker as failed.
+
+        Called once at start-up; assumes a single worker process (as in the
+        compose file). Queue claiming itself is safe for several workers.
+        """
         with self.session_factory() as db:
             stuck = db.scalars(select(ParserRun).where(ParserRun.status == "running")).all()
             for run in stuck:
@@ -60,16 +66,44 @@ class ParserScheduler:
             db.commit()
             return len(stuck)
 
+    def close_stale_runs(self, max_age: timedelta = STALE_AFTER) -> int:
+        """Fail runs that have been "running" for longer than any real update takes.
+
+        Without this a run whose final status could not be written (database
+        outage) would block its store for the scheduler and the admin forever.
+        """
+        deadline = datetime.now(UTC) - max_age
+        with self.session_factory() as db:
+            stuck = db.scalars(
+                select(ParserRun).where(ParserRun.status == "running", ParserRun.started_at < deadline)
+            ).all()
+            for run in stuck:
+                run.status = "failed"
+                run.finished_at = datetime.now(UTC)
+                run.errors_count += 1
+                db.add(ParserError(run_id=run.id, message="запуск завис и был закрыт по таймауту", url=None))
+            db.commit()
+            return len(stuck)
+
     def process_queue(self) -> int:
         """Execute all queued runs, oldest first. Returns the number of runs executed."""
+        self.close_stale_runs()
         executed = 0
         while True:
             with self.session_factory() as db:
+                # Claim the run atomically so that a second worker cannot take it too.
                 run = db.scalar(
-                    select(ParserRun).where(ParserRun.status == "queued").order_by(ParserRun.id).limit(1)
+                    select(ParserRun)
+                    .where(ParserRun.status == "queued")
+                    .order_by(ParserRun.id)
+                    .limit(1)
+                    .with_for_update(skip_locked=True)
                 )
                 if run is None:
                     return executed
+                run.status = "running"
+                run.started_at = datetime.now(UTC)
+                db.commit()
                 self.execute(db, run)
                 executed += 1
 
@@ -86,15 +120,30 @@ class ParserScheduler:
         try:
             return parser_cls(db, settings=self.settings).run(run)
         except Exception as exc:  # noqa: BLE001 - last line of defence, BaseParser.run should not raise
-            log.exception("parser %s failed outside its own error handling", run.store)
-            db.rollback()
-            run = db.get(ParserRun, run.id)
-            run.status = "failed"
-            run.finished_at = datetime.now(UTC)
-            run.errors_count += 1
-            db.add(ParserError(run_id=run.id, message=f"сбой парсера: {type(exc).__name__}: {exc}", url=None))
-            db.commit()
-            return run
+            store, run_id = run.store, run.id
+            log.exception("parser %s failed outside its own error handling", store)
+            try:
+                db.rollback()
+            except Exception:  # noqa: BLE001 - the session may be beyond repair
+                log.debug("rollback failed", exc_info=True)
+            return self._mark_failed(run_id, f"сбой парсера: {type(exc).__name__}: {exc}") or run
+
+    def _mark_failed(self, run_id: int, message: str) -> ParserRun | None:
+        """Write the final status in a fresh session (the original one may be broken)."""
+        try:
+            with self.session_factory() as db:
+                run = db.get(ParserRun, run_id)
+                if run is None:
+                    return None
+                run.status = "failed"
+                run.finished_at = datetime.now(UTC)
+                run.errors_count += 1
+                db.add(ParserError(run_id=run.id, message=message[:2000], url=None))
+                db.commit()
+                return run
+        except Exception:  # noqa: BLE001 - database is down; close_stale_runs() will clean up later
+            log.exception("could not record the failure of run %s", run_id)
+            return None
 
     def start(self) -> None:
         """Block forever: daily cron job + queue polling."""

@@ -11,6 +11,7 @@ from __future__ import annotations
 import logging
 from abc import ABC, abstractmethod
 from datetime import UTC, datetime
+from decimal import Decimal
 from typing import ClassVar
 
 from sqlalchemy import select
@@ -89,6 +90,11 @@ class BaseParser(ABC):
         """URL of the next listing page, if the parser wants to follow pagination."""
         return None
 
+    def empty_page_is_error(self, url: str) -> bool:
+        """Is a page without products a problem? Listings: yes (layout changed).
+        Search pages: no - the store simply does not sell that model."""
+        return "/search" not in url
+
     def looks_blocked(self, status: int, html: str) -> bool:
         """True when the response is an anti-bot / error page rather than content."""
         if status in BLOCK_STATUSES and len(html) < 20_000:
@@ -146,6 +152,9 @@ class BaseParser(ABC):
         run.errors_count = 0
         self.db.commit()
 
+        # Best offer saved per component in this run: several cards (sellers, OEM/BOX
+        # variants, repeated listings) may match one component; the last one must not win.
+        self._best: dict[int, tuple[bool, Decimal]] = {}
         pages_ok = 0
         blocked = False
         try:
@@ -175,7 +184,8 @@ class BaseParser(ABC):
                     self._error(run, f"не удалось разобрать страницу: {type(exc).__name__}: {exc}", url)
                     continue
                 if not raw_offers:
-                    self._error(run, "на странице не найдено ни одного товара (изменилась вёрстка?)", url)
+                    if self.empty_page_is_error(url):
+                        self._error(run, "на странице не найдено ни одного товара (изменилась вёрстка?)", url)
                     continue
                 self._process(run, raw_offers)
                 follow = self.next_page_url(html, url)
@@ -210,9 +220,16 @@ class BaseParser(ABC):
             except NormalizationError as exc:
                 self._error(run, str(exc), raw.url or None)
                 continue
+            # In stock beats out of stock, then the lower price wins.
+            rank = (offer.in_stock, -offer.price)
+            previous = self._best.get(offer.component_id)
+            if previous is not None and previous >= rank:
+                continue
             try:
                 self.save(offer)
-                run.items_processed += 1
+                if previous is None:
+                    run.items_processed += 1
+                self._best[offer.component_id] = rank
                 self.db.commit()
             except Exception as exc:  # noqa: BLE001
                 self.db.rollback()

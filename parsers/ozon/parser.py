@@ -33,7 +33,7 @@ from urllib.parse import quote, urljoin
 from bs4 import BeautifulSoup
 from sqlalchemy import select
 
-from app.models import TrustedSeller
+from app.models import Offer, TrustedSeller
 from app.services.prices import normalize_seller
 from parsers.base import BaseParser
 from parsers.normalizer import NormalizedOffer, RawOffer, SkipOffer
@@ -112,11 +112,18 @@ class OzonParser(BaseParser):
     def normalize(self, raw: RawOffer) -> NormalizedOffer:
         if not raw.condition_new:
             raise SkipOffer("товар не новый")
-        if not raw.in_stock:
-            raise SkipOffer("товара нет в наличии")
         if normalize_seller(raw.seller) not in self._trusted_sellers():
             raise SkipOffer(f"продавец не входит в список доверенных: {raw.seller or 'не указан'}")
-        return super().normalize(raw)
+        offer = super().normalize(raw)
+        if not offer.in_stock:
+            # New out-of-stock offers are not collected, but an offer saved earlier
+            # must not keep advertising a price that can no longer be bought.
+            known = self.db.scalar(
+                select(Offer.id).where(Offer.component_id == offer.component_id, Offer.store == self.store)
+            )
+            if known is None:
+                raise SkipOffer("товара нет в наличии")
+        return offer
 
     def _trusted_sellers(self) -> set[str]:
         if not hasattr(self, "_trusted"):

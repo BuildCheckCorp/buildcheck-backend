@@ -47,7 +47,7 @@ def list_components(
         Query(description="Characteristic filter `key:value`, repeatable (same key = OR, different keys = AND)"),
     ] = None,
     sort: SortOrder = "price_asc",
-    page: Annotated[int, Query(ge=1)] = 1,
+    page: Annotated[int, Query(ge=1, le=10_000)] = 1,
     page_size: Annotated[int, Query(ge=1, le=100)] = 24,
 ) -> ComponentPage:
     items, total = services.catalog.search(
