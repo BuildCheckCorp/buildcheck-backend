@@ -1,0 +1,38 @@
+# Isolated test stack: throwaway postgres + the backend image with dev deps.
+#   docker compose -f docker-compose.test.yml run --rm --build tests
+#   docker compose -f docker-compose.test.yml down -v
+name: buildcheck-backend-test
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: buildcheck
+      POSTGRES_PASSWORD: buildcheck
+      POSTGRES_DB: buildcheck_test
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U buildcheck -d buildcheck_test"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  tests:
+    build:
+      context: .
+      args:
+        INSTALL_DEV: "1"
+        INSTALL_BROWSER: "0"
+    image: buildcheck-backend:test
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg://buildcheck:buildcheck@postgres:5432/buildcheck_test
+      JWT_SECRET: test-secret-test-secret-test-secret
+      SEED_ON_START: "false"
+    volumes:
+      - .:/srv
+    entrypoint: ["sh", "-c"]
+    command: ["alembic upgrade head && pytest ${PYTEST_ARGS:-}"]
