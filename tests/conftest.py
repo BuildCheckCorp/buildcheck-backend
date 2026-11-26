@@ -24,6 +24,9 @@ from seed.load import ensure_categories, ensure_rules
 @pytest.fixture(autouse=True)
 def _clean_database() -> Iterator[None]:
     """Every test starts with empty tables plus categories and default rules."""
+    from app.api.ratelimit import auth_limiter
+
+    auth_limiter.reset()
     tables = ", ".join(f'"{t.name}"' for t in Base.metadata.sorted_tables)
     with engine.begin() as conn:
         conn.execute(text(f"TRUNCATE {tables} RESTART IDENTITY CASCADE"))
@@ -50,15 +53,25 @@ def client() -> Iterator[TestClient]:
 DEFAULT_SPECS: dict[str, dict[str, Any]] = {
     "cpu": dict(socket="AM5", tdp=105, mem_type=["DDR5"], max_power=142, igpu=True, generation="Ryzen 7000"),
     "motherboard": dict(
-        socket="AM5", form_factor="ATX", mem_type="DDR5", mem_slots=4, max_mem=192, m2_slots=2,
-        sata_ports=4, max_mem_speed=6400, chipset="B650",
+        socket="AM5",
+        form_factor="ATX",
+        mem_type="DDR5",
+        mem_slots=4,
+        max_mem=192,
+        m2_slots=2,
+        sata_ports=4,
+        max_mem_speed=6400,
+        chipset="B650",
     ),
     "ram": dict(type="DDR5", modules=2, capacity=32, speed=6000),
     "gpu": dict(length_mm=300, tdp=200, recommended_psu=650, power_connector="2x 8-pin", vram_gb=12),
     "psu": dict(wattage=750, form_factor="ATX", pcie_8pin=4, has_12v_2x6=True, efficiency="80+ Gold"),
     "case": dict(
-        supported_mb_form_factors=["ATX", "mATX", "Mini-ITX"], max_gpu_length_mm=360,
-        max_cooler_height_mm=165, psu_form_factor=["ATX"], supported_radiators_mm=[240, 360],
+        supported_mb_form_factors=["ATX", "mATX", "Mini-ITX"],
+        max_gpu_length_mm=360,
+        max_cooler_height_mm=165,
+        psu_form_factor=["ATX"],
+        supported_radiators_mm=[240, 360],
     ),
     "cooler": dict(supported_sockets=["AM4", "AM5", "LGA1700"], height_mm=155, type="air", tdp_rating=220),
     "storage": dict(interface="M.2 NVMe", capacity_gb=1000),
@@ -93,7 +106,9 @@ def make_component(db: Session) -> Callable[..., Component]:
             specs=specs,
             is_demo=True,
         )
-        for store, value in (prices if prices is not None else {"dns": 10000, "citilink": 10500, "ozon": 9900}).items():
+        for store, value in (
+            prices if prices is not None else {"dns": 10000, "citilink": 10500, "ozon": 9900}
+        ).items():
             price, in_stock = value if isinstance(value, tuple) else (value, True)
             component.offers.append(
                 Offer(
@@ -117,7 +132,9 @@ def register(client: TestClient) -> Callable[..., dict[str, Any]]:
     """Register a user and return {"headers": ..., "tokens": ..., "user": ...}."""
 
     def do(email: str = "user@example.com", password: str = "password123") -> dict[str, Any]:
-        response = client.post("/api/auth/register", json={"email": email, "password": password, "consent": True})
+        response = client.post(
+            "/api/auth/register", json={"email": email, "password": password, "consent": True}
+        )
         assert response.status_code == 201, response.text
         body = response.json()
         return {

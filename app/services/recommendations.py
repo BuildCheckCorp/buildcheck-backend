@@ -9,7 +9,6 @@ from app.services.catalog import CatalogService
 from app.services.compat import CompatService, to_part
 from app.services.prices import PriceService
 
-
 MULTI_PART_CATEGORIES = ("ram", "storage")
 
 
@@ -40,7 +39,11 @@ class RecommendationService:
             for word in request.q.split()[:6]:
                 pattern = f"%{word.replace('%', '').replace('_', '')}%"
                 stmt = stmt.where(
-                    or_(Component.brand.ilike(pattern), Component.model.ilike(pattern), Component.mpn.ilike(pattern))
+                    or_(
+                        Component.brand.ilike(pattern),
+                        Component.model.ilike(pattern),
+                        Component.mpn.ilike(pattern),
+                    )
                 )
         if request.brands:
             stmt = stmt.where(func.lower(Component.brand).in_([b.lower() for b in request.brands]))

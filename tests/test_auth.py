@@ -35,9 +35,13 @@ def test_register_requires_consent(client) -> None:
 
 
 def test_register_validation(client, register) -> None:
-    short = client.post("/api/auth/register", json={"email": "a@example.com", "password": "123", "consent": True})
+    short = client.post(
+        "/api/auth/register", json={"email": "a@example.com", "password": "123", "consent": True}
+    )
     assert short.status_code == 422
-    bad_email = client.post("/api/auth/register", json={"email": "nope", "password": "password123", "consent": True})
+    bad_email = client.post(
+        "/api/auth/register", json={"email": "nope", "password": "password123", "consent": True}
+    )
     assert bad_email.status_code == 422
     register("dup@example.com")
     duplicate = client.post(
@@ -73,7 +77,10 @@ def test_refresh_rotates_token(client, register) -> None:
     assert refreshed.status_code == 200
     new = refreshed.json()
     assert new["refresh_token"] != old
-    assert client.get("/api/users/me", headers={"Authorization": f"Bearer {new['access_token']}"}).status_code == 200
+    assert (
+        client.get("/api/users/me", headers={"Authorization": f"Bearer {new['access_token']}"}).status_code
+        == 200
+    )
     # the old refresh token is revoked
     assert client.post("/api/auth/refresh", json={"refresh_token": old}).status_code == 401
     assert client.post("/api/auth/refresh", json={"refresh_token": "garbage"}).status_code == 401
@@ -100,7 +107,9 @@ def test_delete_account_removes_user_and_builds(client, register, make_component
     assert wrong.status_code == 401
     assert db.scalar(select(User)) is not None
 
-    done = client.post("/api/users/me/delete", json={"password": account["password"]}, headers=account["headers"])
+    done = client.post(
+        "/api/users/me/delete", json={"password": account["password"]}, headers=account["headers"]
+    )
     assert done.status_code == 204
     db.expire_all()
     assert db.scalar(select(User)) is None

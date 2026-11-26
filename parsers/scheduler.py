@@ -45,7 +45,9 @@ class ParserScheduler:
         """Queue an update for every registered store that has no pending run."""
         with self.session_factory() as db:
             busy = set(db.scalars(select(ParserRun.store).where(ParserRun.status.in_(("queued", "running")))))
-            runs = [ParserRun(store=s, trigger=trigger, status="queued") for s in self.parsers if s not in busy]
+            runs = [
+                ParserRun(store=s, trigger=trigger, status="queued") for s in self.parsers if s not in busy
+            ]
             db.add_all(runs)
             db.commit()
             return [r.id for r in runs]
@@ -62,7 +64,9 @@ class ParserScheduler:
                 run.status = "failed"
                 run.finished_at = datetime.now(UTC)
                 run.errors_count += 1
-                db.add(ParserError(run_id=run.id, message="запуск прерван перезапуском обработчика", url=None))
+                db.add(
+                    ParserError(run_id=run.id, message="запуск прерван перезапуском обработчика", url=None)
+                )
             db.commit()
             return len(stuck)
 

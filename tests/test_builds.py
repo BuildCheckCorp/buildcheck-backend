@@ -34,7 +34,9 @@ def test_create_and_get_build(client, register, parts) -> None:
     build = create(client, headers, parts)
     assert build["name"] == "Игровая" and build["share_token"]
     assert {i["component"]["id"]: i["qty"] for i in build["items"]} == {
-        parts["cpu"].id: 1, parts["board"].id: 1, parts["ram"].id: 2,
+        parts["cpu"].id: 1,
+        parts["board"].id: 1,
+        parts["ram"].id: 2,
     }
     assert build["pricing"]["min_total"] == 20000 + 15000 + 16000
     assert build["compat"]["compatible"] is True
@@ -93,7 +95,10 @@ def test_replace_item_fixes_conflict(client, register, parts, make_component) ->
     wrong_board = make_component("motherboard", socket="AM4", mem_type="DDR4")
     response = client.post(
         "/api/builds",
-        json={"name": "С ошибкой", "items": [{"component_id": parts["cpu"].id}, {"component_id": wrong_board.id}]},
+        json={
+            "name": "С ошибкой",
+            "items": [{"component_id": parts["cpu"].id}, {"component_id": wrong_board.id}],
+        },
         headers=headers,
     )
     build = response.json()
@@ -189,8 +194,11 @@ def test_share_disable_and_regenerate(client, register, parts) -> None:
 def test_build_validation(client, register, parts) -> None:
     headers = register()["headers"]
     assert client.post("/api/builds", json={"name": "", "items": []}, headers=headers).status_code == 422
-    assert client.post(
-        "/api/builds", json={"name": "x", "items": [{"component_id": 999999}]}, headers=headers
-    ).status_code == 422
+    assert (
+        client.post(
+            "/api/builds", json={"name": "x", "items": [{"component_id": 999999}]}, headers=headers
+        ).status_code
+        == 422
+    )
     empty = client.post("/api/builds", json={"name": "Пустая", "items": []}, headers=headers)
     assert empty.status_code == 201 and empty.json()["items"] == []

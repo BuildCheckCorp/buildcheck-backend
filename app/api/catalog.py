@@ -37,14 +37,18 @@ def list_categories(services: ServicesDep) -> list[CategoryOut]:
 def list_components(
     services: ServicesDep,
     category: CategoryCode | None = None,
-    q: Annotated[str | None, Query(max_length=100, description="Search in brand, model and part number")] = None,
+    q: Annotated[
+        str | None, Query(max_length=100, description="Search in brand, model and part number")
+    ] = None,
     brand: Annotated[list[str] | None, Query(description="Repeatable")] = None,
     price_min: Annotated[float | None, Query(ge=0)] = None,
     price_max: Annotated[float | None, Query(ge=0)] = None,
     in_stock: bool = False,
     spec: Annotated[
         list[str] | None,
-        Query(description="Characteristic filter `key:value`, repeatable (same key = OR, different keys = AND)"),
+        Query(
+            description="Characteristic filter `key:value`, repeatable (same key = OR, different keys = AND)"
+        ),
     ] = None,
     sort: SortOrder = "price_asc",
     page: Annotated[int, Query(ge=1, le=10_000)] = 1,

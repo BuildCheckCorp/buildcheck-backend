@@ -1,6 +1,6 @@
 """Print the OpenAPI schema of the API as JSON (no database needed).
 
-    python -m scripts.export_openapi > ../buildcheck-infra/docs/openapi.json
+python -m scripts.export_openapi > ../buildcheck-infra/docs/openapi.json
 """
 
 import json

@@ -1,24 +1,141 @@
 # buildcheck-backend
 
-REST API and price parsers of **BuildCheck**, a PC configurator for the Russian market
-(compatibility checks + price comparison across DNS, Citilink and Ozon).
+REST API, compatibility engine and store parsers of **BuildCheck** — a PC configurator
+for the Russian market that checks part compatibility and compares prices from DNS,
+Citilink and Ozon.
 
-Python 3.12 · FastAPI · Pydantic v2 · SQLAlchemy 2 · Alembic · PostgreSQL 16.
+Python 3.12 · FastAPI · Pydantic v2 · SQLAlchemy 2 · Alembic · PostgreSQL 16 ·
+Requests + BeautifulSoup + Playwright · APScheduler.
 
-One Docker image, two entrypoints: `api` (default) and `parser-worker`.
+One Docker image, two entrypoints:
+
+| Command | What it does |
+|---|---|
+| `api` (default) | applies migrations, bootstraps data (categories, rule settings, admin, demo catalogue), starts uvicorn on :8000 |
+| `parser-worker` | daily price update + runs requested by the administrator |
 
 ## Run
 
-The whole system is started from the sibling repository `buildcheck-infra`
-(`docker compose up --build`). See its README.
+The system is started from the sibling repository **buildcheck-infra**:
+
+```bash
+cd ../buildcheck-infra && docker compose up --build
+```
+
+API docs of a running stack: <https://localhost/api/docs>. The API guide and the
+architecture description live in `buildcheck-infra/docs`.
+
+## Layout
+
+```
+app/
+  main.py, config.py, db.py, security.py, errors.py
+  models/       ORM: users, refresh_tokens, categories, components, offers, builds,
+                build_items, compat_rules, parser_runs, parser_errors, trusted_sellers
+  schemas/      Pydantic models; specs.py = typed characteristics per category
+  compat/       compatibility engine: base.py, engine.py, rules/ (25 rules)
+  services/     users, catalog, prices, compat, builds, recommendations, admin
+  api/          routers + dependencies + rate limiter
+parsers/        base.py, http.py, normalizer.py, registry.py, scheduler.py, run.py,
+                dns/, citilink/, ozon/
+seed/           catalog/*.json (82 components), reference_builds.json, trusted_sellers.json, load.py
+alembic/        migrations
+scripts/        export_openapi.py
+tests/          pytest; fixtures/ = saved HTML pages for parser tests
+```
 
 ## Tests
+
+Tests run in a container against a throwaway PostgreSQL (tmpfs); nothing is installed on
+the host and the development database is never touched.
 
 ```bash
 docker compose -f docker-compose.test.yml run --rm --build tests
 docker compose -f docker-compose.test.yml down -v
+
+# a subset
+PYTEST_ARGS="tests/compat -q" docker compose -f docker-compose.test.yml run --rm tests
 ```
 
-Tests run inside a container against a throwaway PostgreSQL; nothing is installed on the host.
+What is covered:
 
-Full documentation is added as the project grows (see `buildcheck-infra/docs`).
+| File | Scope |
+|---|---|
+| `tests/compat/test_rules.py` | every rule fires / stays silent / skips on missing data; admin overrides |
+| `tests/test_seed.py` | catalogue integrity, loader idempotency, **5 reference builds and the ≥ 95 % metric** |
+| `tests/test_auth.py` | registration with consent, login, token rotation, logout, account deletion |
+| `tests/test_catalog.py` | search, filters by brand / price / stock / characteristics, sorting, facets |
+| `tests/test_configurator.py` | compatibility check, price table and totals, recommendations, response time |
+| `tests/test_builds.py` | build CRUD, items, replace, privacy between users, public links |
+| `tests/test_admin.py` | access control, parser queue and journal, rules, trusted sellers |
+| `tests/parsers/test_parsers.py` | normalizer, three store parsers on HTML fixtures, robots.txt, rate limit, scheduler |
+| `tests/test_regressions.py` | defects found in code review |
+
+Parser tests never touch the network. Fixtures: `citilink/category_processory.html` is a
+real page reduced to the product grid; `dns/blocked_403.html` and `ozon/blocked_403.html`
+are real anti-bot responses; `dns/catalog_processory.html` and `ozon/search_results.html`
+are synthetic (marked as such inside), because those stores refuse automated clients.
+
+## Configuration
+
+Environment variables (see `.env.example`):
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `ENVIRONMENT` | `development` | `production` makes the app refuse to start with placeholder secrets |
+| `DATABASE_URL` | local PostgreSQL | SQLAlchemy URL (`postgresql+psycopg://…`) |
+| `JWT_SECRET` | dev value | token signing key |
+| `ACCESS_TOKEN_TTL_MINUTES` / `REFRESH_TOKEN_TTL_DAYS` | 15 / 30 | token lifetimes |
+| `ADMIN_EMAIL` / `ADMIN_PASSWORD` | dev values | administrator created on start |
+| `AUTH_RATE_LIMIT_PER_MINUTE` | 20 | login / registration attempts per client address |
+| `CORS_ORIGINS` | localhost + desktop | comma-separated allowed origins |
+| `SEED_ON_START` | `true` | load the demo catalogue |
+| `PARSER_RESPECT_ROBOTS` | `true` | obey robots.txt |
+| `PARSER_DELAY_SECONDS` | 3 | pause between requests to one site |
+| `PARSER_TIMEOUT_SECONDS` | 20 | page load timeout |
+| `PARSER_MAX_PAGES_PER_RUN` | 100 | page budget of one store update |
+| `PARSER_USE_BROWSER` | `true` | render pages in headless Chromium |
+| `PARSER_USER_AGENT` | empty | User-Agent override |
+| `PARSER_SCHEDULE_HOUR` / `_MINUTE` / `PARSER_TIMEZONE` | 4 / 0 / Europe/Moscow | daily update |
+
+## Common tasks
+
+```bash
+# manual price update (inside the running stack)
+docker compose -f ../buildcheck-infra/docker-compose.yml exec parser-worker python -m parsers.run citilink
+
+# new migration after changing models (uses the test stack's database)
+docker compose -f docker-compose.test.yml run --rm tests \
+  "alembic upgrade head && alembic revision --autogenerate -m 'describe change'"
+
+# export the OpenAPI contract for the frontend
+docker run --rm -v "$PWD":/srv -w /srv --entrypoint python buildcheck-backend:latest \
+  -m scripts.export_openapi > ../buildcheck-infra/docs/openapi.json
+
+# lint
+docker compose -f docker-compose.test.yml run --rm tests "ruff check ."
+```
+
+## Extending
+
+**A compatibility rule** — subclass `BaseRule` in `app/compat/rules/`, set `code`,
+`description` (Russian, shown in the admin panel), `default_severity`, optional
+`default_params`, implement `check(ctx, params) -> list[Finding]`, append the class to
+`ALL_RULES`, add a case to `tests/compat/test_rules.py` (a test fails if a rule has no
+case). Its settings row is created on the next start.
+
+**A store** — add a package under `parsers/` with a `BaseParser` subclass (`store`,
+`title`, `start_urls()`, `parse()`), register it in `parsers/registry.py`, add the store
+code to `STORES` in `app/models/catalog.py` and to the CHECK constraints (migration).
+The pipeline, journal, scheduler and admin panel pick it up without other changes.
+
+**A component category or characteristic** — extend `app/schemas/specs.py`; the seed
+loader validates the catalogue against it.
+
+## Parser rules
+
+- at most one request per `PARSER_DELAY_SECONDS` to a site, robots.txt honoured by default;
+- only price, availability, link and (Ozon) seller are stored — no descriptions, no images;
+- Ozon: only new, in-stock offers from sellers listed in `trusted_sellers`;
+- no captcha solving, no stealth patches, no proxies: a store that blocks the parser gets
+  a `failed` run with the reason in `parser_errors`, and its last saved prices stay.

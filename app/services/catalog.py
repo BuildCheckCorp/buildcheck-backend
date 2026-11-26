@@ -25,7 +25,12 @@ FACET_FIELDS: dict[str, list[tuple[str, str]]] = {
         ("mem_type", "Тип памяти"),
         ("chipset", "Чипсет"),
     ],
-    "ram": [("type", "Тип"), ("capacity", "Объём комплекта, ГБ"), ("modules", "Модулей"), ("speed", "Частота, МГц")],
+    "ram": [
+        ("type", "Тип"),
+        ("capacity", "Объём комплекта, ГБ"),
+        ("modules", "Модулей"),
+        ("speed", "Частота, МГц"),
+    ],
     "gpu": [("vram_gb", "Видеопамять, ГБ"), ("power_connector", "Питание")],
     "psu": [("form_factor", "Форм-фактор"), ("wattage", "Мощность, Вт"), ("efficiency", "Сертификат")],
     "case": [("supported_mb_form_factors", "Форм-фактор платы"), ("psu_form_factor", "Блок питания")],
@@ -73,7 +78,9 @@ class CatalogService:
             self.db.execute(select(Component.category, func.count()).group_by(Component.category)).all()
         )
         categories = self.db.scalars(select(Category).order_by(Category.sort_order)).all()
-        return [CategoryOut(code=c.code, name=c.name, components_count=counts.get(c.code, 0)) for c in categories]
+        return [
+            CategoryOut(code=c.code, name=c.name, components_count=counts.get(c.code, 0)) for c in categories
+        ]
 
     def get(self, component_id: int) -> Component:
         component = self.db.scalar(
@@ -142,7 +149,11 @@ class CatalogService:
             for word in q.split()[:6]:
                 pattern = f"%{word.replace('%', '').replace('_', '')}%"
                 stmt = stmt.where(
-                    or_(Component.brand.ilike(pattern), Component.model.ilike(pattern), Component.mpn.ilike(pattern))
+                    or_(
+                        Component.brand.ilike(pattern),
+                        Component.model.ilike(pattern),
+                        Component.mpn.ilike(pattern),
+                    )
                 )
         if brands:
             stmt = stmt.where(func.lower(Component.brand).in_([b.lower() for b in brands]))

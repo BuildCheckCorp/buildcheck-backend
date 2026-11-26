@@ -38,10 +38,18 @@ def test_queue_run_for_all_stores(client, admin_headers, db) -> None:
 def test_queue_run_for_one_store(client, admin_headers) -> None:
     first = client.post("/api/admin/parsers/run", json={"store": "citilink"}, headers=admin_headers)
     assert [r["store"] for r in first.json()] == ["citilink"]
-    assert client.post("/api/admin/parsers/run", json={"store": "citilink"}, headers=admin_headers).status_code == 409
+    assert (
+        client.post("/api/admin/parsers/run", json={"store": "citilink"}, headers=admin_headers).status_code
+        == 409
+    )
     rest = client.post("/api/admin/parsers/run", json={"store": None}, headers=admin_headers)
     assert [r["store"] for r in rest.json()] == ["dns", "ozon"]
-    assert client.post("/api/admin/parsers/run", json={"store": "wildberries"}, headers=admin_headers).status_code == 422
+    assert (
+        client.post(
+            "/api/admin/parsers/run", json={"store": "wildberries"}, headers=admin_headers
+        ).status_code
+        == 422
+    )
 
 
 def test_run_journal_with_errors(client, admin_headers, db) -> None:
@@ -56,16 +64,25 @@ def test_run_journal_with_errors(client, admin_headers, db) -> None:
 
     page = client.get("/api/admin/parsers/runs", headers=admin_headers).json()
     assert page["total"] == 2 and [r["id"] for r in page["items"]] == [bad.id, ok.id]
-    assert [r["id"] for r in client.get(
-        "/api/admin/parsers/runs", params={"store": "dns"}, headers=admin_headers
-    ).json()["items"]] == [ok.id]
-    assert [r["id"] for r in client.get(
-        "/api/admin/parsers/runs", params={"status": "failed"}, headers=admin_headers
-    ).json()["items"]] == [bad.id]
+    assert [
+        r["id"]
+        for r in client.get("/api/admin/parsers/runs", params={"store": "dns"}, headers=admin_headers).json()[
+            "items"
+        ]
+    ] == [ok.id]
+    assert [
+        r["id"]
+        for r in client.get(
+            "/api/admin/parsers/runs", params={"status": "failed"}, headers=admin_headers
+        ).json()["items"]
+    ] == [bad.id]
 
     detail = client.get(f"/api/admin/parsers/runs/{bad.id}", headers=admin_headers).json()
     assert detail["errors_count"] == 2
-    assert [e["message"] for e in detail["errors"]] == ["HTTP 403: доступ запрещён", "страница защиты от ботов"]
+    assert [e["message"] for e in detail["errors"]] == [
+        "HTTP 403: доступ запрещён",
+        "страница защиты от ботов",
+    ]
     assert detail["errors"][0]["url"].startswith("https://www.ozon.ru")
     assert client.get("/api/admin/parsers/runs/999999", headers=admin_headers).status_code == 404
 
@@ -102,29 +119,49 @@ def test_rules_list_and_update(client, admin_headers) -> None:
     body = updated.json()
     assert body["enabled"] is False and body["severity"] == "warning" and body["default_severity"] == "error"
     assert body["params"] == {"base_load_w": 100, "cpu_tdp_factor": 1.3}
-    again = next(r for r in client.get("/api/admin/rules", headers=admin_headers).json() if r["code"] == "psu_wattage")
+    again = next(
+        r for r in client.get("/api/admin/rules", headers=admin_headers).json() if r["code"] == "psu_wattage"
+    )
     assert again["params"]["base_load_w"] == 100 and again["enabled"] is False
 
 
 def test_rule_update_validation(client, admin_headers) -> None:
     url = "/api/admin/rules/psu_wattage"
     assert client.patch(url, json={"params": {"unknown": 1}}, headers=admin_headers).status_code == 422
-    assert client.patch(url, json={"params": {"base_load_w": "много"}}, headers=admin_headers).status_code == 422
+    assert (
+        client.patch(url, json={"params": {"base_load_w": "много"}}, headers=admin_headers).status_code == 422
+    )
     assert client.patch(url, json={"params": {"base_load_w": -5}}, headers=admin_headers).status_code == 422
     assert client.patch(url, json={"severity": "fatal"}, headers=admin_headers).status_code == 422
-    assert client.patch("/api/admin/rules/no_such_rule", json={"enabled": False}, headers=admin_headers).status_code == 404
-    assert client.patch(
-        "/api/admin/rules/category_limit", json={"params": {"single_categories": "cpu"}}, headers=admin_headers
-    ).status_code == 422
+    assert (
+        client.patch(
+            "/api/admin/rules/no_such_rule", json={"enabled": False}, headers=admin_headers
+        ).status_code
+        == 404
+    )
+    assert (
+        client.patch(
+            "/api/admin/rules/category_limit",
+            json={"params": {"single_categories": "cpu"}},
+            headers=admin_headers,
+        ).status_code
+        == 422
+    )
 
 
 def test_rule_params_change_check_result(client, admin_headers, make_component) -> None:
     gpu = make_component("gpu", length_mm=355)
     case = make_component("case", max_gpu_length_mm=360)
     payload = {"items": [{"component_id": gpu.id}, {"component_id": case.id}]}
-    assert "gpu_case_length" not in {i["code"] for i in client.post("/api/compat/check", json=payload).json()["issues"]}
-    client.patch("/api/admin/rules/gpu_case_length", json={"params": {"clearance_mm": 10}}, headers=admin_headers)
-    assert "gpu_case_length" in {i["code"] for i in client.post("/api/compat/check", json=payload).json()["issues"]}
+    assert "gpu_case_length" not in {
+        i["code"] for i in client.post("/api/compat/check", json=payload).json()["issues"]
+    }
+    client.patch(
+        "/api/admin/rules/gpu_case_length", json={"params": {"clearance_mm": 10}}, headers=admin_headers
+    )
+    assert "gpu_case_length" in {
+        i["code"] for i in client.post("/api/compat/check", json=payload).json()["issues"]
+    }
 
 
 def test_trusted_sellers_crud_affects_prices(client, admin_headers, make_component) -> None:
@@ -134,14 +171,23 @@ def test_trusted_sellers_crud_affects_prices(client, admin_headers, make_compone
     created = client.post("/api/admin/trusted-sellers", json={"name": "  tech store "}, headers=admin_headers)
     assert created.status_code == 201 and created.json()["name"] == "tech store"
     assert client.get(f"/api/components/{part.id}").json()["min_price"] == 5000
-    assert client.post(
-        "/api/admin/trusted-sellers", json={"name": "TECH STORE"}, headers=admin_headers
-    ).status_code == 409
+    assert (
+        client.post(
+            "/api/admin/trusted-sellers", json={"name": "TECH STORE"}, headers=admin_headers
+        ).status_code
+        == 409
+    )
 
     names = [s["name"] for s in client.get("/api/admin/trusted-sellers", headers=admin_headers).json()]
     assert names == ["OZON", "tech store"]
 
-    assert client.delete(f"/api/admin/trusted-sellers/{created.json()['id']}", headers=admin_headers).status_code == 204
+    assert (
+        client.delete(f"/api/admin/trusted-sellers/{created.json()['id']}", headers=admin_headers).status_code
+        == 204
+    )
     assert client.get(f"/api/components/{part.id}").json()["min_price"] == 9000
     assert client.delete("/api/admin/trusted-sellers/999999", headers=admin_headers).status_code == 404
-    assert client.post("/api/admin/trusted-sellers", json={"name": "   "}, headers=admin_headers).status_code == 422
+    assert (
+        client.post("/api/admin/trusted-sellers", json={"name": "   "}, headers=admin_headers).status_code
+        == 422
+    )

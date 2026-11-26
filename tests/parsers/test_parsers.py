@@ -44,7 +44,11 @@ def fixture(name: str) -> str:
 class FakeFetcher:
     """Serves prepared pages instead of the network and records what was requested."""
 
-    def __init__(self, pages: dict[str, FetchResult | Exception] | None = None, default: FetchResult | Exception | None = None):
+    def __init__(
+        self,
+        pages: dict[str, FetchResult | Exception] | None = None,
+        default: FetchResult | Exception | None = None,
+    ):
         self.pages = pages or {}
         self.default = default
         self.requested: list[str] = []
@@ -122,12 +126,17 @@ def test_normalizer_matches_by_mpn_first(db, make_component) -> None:
     # the MPN wins even when the title looks like another product
     assert normalizer.find_component("100-100000593WOF", "AMD", "Ryzen 7 9800X3D") == (cpu.id, "mpn")
     # MPN inside the store title
-    assert normalizer.find_component(None, None, None, "Процессор AMD (100-100001084WOF) BOX") == (other.id, "mpn")
+    assert normalizer.find_component(None, None, None, "Процессор AMD (100-100001084WOF) BOX") == (
+        other.id,
+        "mpn",
+    )
 
 
 def test_normalizer_falls_back_to_brand_and_model(db, make_component) -> None:
     cpu = make_component("cpu", brand="AMD", model="Ryzen 5 7600X", mpn="100-100000593WOF")
-    gpu = make_component("gpu", brand="MSI", model="GeForce RTX 4060 VENTUS 2X BLACK 8G OC", mpn="912-V516-012")
+    gpu = make_component(
+        "gpu", brand="MSI", model="GeForce RTX 4060 VENTUS 2X BLACK 8G OC", mpn="912-V516-012"
+    )
     normalizer = Normalizer(db)
     assert normalizer.find_component("UNKNOWN-CODE", "AMD", "Ryzen 5 7600X") == (cpu.id, "model")
     assert normalizer.find_component(None, None, None, "Процессор AMD Ryzen 5 7600X OEM") == (cpu.id, "model")
@@ -143,14 +152,20 @@ def test_normalizer_rejects_other_variant(db, make_component) -> None:
     """'RTX 4060 Ti ...' must not be attached to the plain 'RTX 4060' card."""
     make_component("gpu", brand="Palit", model="GeForce RTX 4060 Dual", mpn="NE64060019P1-1070D")
     normalizer = Normalizer(db)
-    assert normalizer.find_component(None, None, None, "Видеокарта Palit GeForce RTX 4060 Ti Dual 8ГБ") is None
-    assert normalizer.find_component(None, None, None, "Видеокарта Palit GeForce RTX 4060 Dual 8ГБ") is not None
+    assert (
+        normalizer.find_component(None, None, None, "Видеокарта Palit GeForce RTX 4060 Ti Dual 8ГБ") is None
+    )
+    assert (
+        normalizer.find_component(None, None, None, "Видеокарта Palit GeForce RTX 4060 Dual 8ГБ") is not None
+    )
 
 
 def test_normalize_offer_errors(db, make_component) -> None:
     make_component("cpu", brand="AMD", model="Ryzen 5 7600X", mpn="100-100000593WOF")
     normalizer = Normalizer(db)
-    good = RawOffer(store="dns", url="https://www.dns-shop.ru/product/x/", mpn="100-100000593WOF", price="18 999 ₽")
+    good = RawOffer(
+        store="dns", url="https://www.dns-shop.ru/product/x/", mpn="100-100000593WOF", price="18 999 ₽"
+    )
     offer = normalizer.normalize(good)
     assert offer.price == Decimal("18999.00") and offer.matched_by == "mpn" and offer.in_stock is True
     with pytest.raises(NormalizationError):
@@ -169,12 +184,17 @@ def test_citilink_split_title() -> None:
         "Процессор AMD Ryzen 5 5600, 3.5ГГц, 6 ядер, AM4, OEM",
         "100-000000927",
     )
-    assert split_title("Картридж Epson C13T01D100, черный / C13T01D100") == ("Картридж Epson C13T01D100, черный", "C13T01D100")
+    assert split_title("Картридж Epson C13T01D100, черный / C13T01D100") == (
+        "Картридж Epson C13T01D100, черный",
+        "C13T01D100",
+    )
     assert split_title("Без кода") == ("Без кода", None)
 
 
 def test_citilink_parse_real_page(db) -> None:
-    offers = CitilinkParser(db, fetcher=FakeFetcher()).parse(fixture("citilink/category_processory.html"), "u")
+    offers = CitilinkParser(db, fetcher=FakeFetcher()).parse(
+        fixture("citilink/category_processory.html"), "u"
+    )
     assert len(offers) == 12
     for offer in offers:
         assert offer.store == "citilink"
@@ -223,9 +243,13 @@ def test_citilink_searches_stale_components_first(db, make_component) -> None:
 
 
 def test_citilink_run_saves_matched_offers(db, make_component) -> None:
-    cpu = make_component("cpu", brand="AMD", model="Ryzen 7 5700X", mpn="100-000000926", prices={"citilink": 99999})
+    cpu = make_component(
+        "cpu", brand="AMD", model="Ryzen 7 5700X", mpn="100-000000926", prices={"citilink": 99999}
+    )
     by_model = make_component("cpu", brand="AMD", model="Ryzen 5 5600", mpn="100-100000927BOX", prices={})
-    parser = CitilinkParser(db, fetcher=FakeFetcher(default=page(fixture("citilink/category_processory.html"))))
+    parser = CitilinkParser(
+        db, fetcher=FakeFetcher(default=page(fixture("citilink/category_processory.html")))
+    )
     run = parser.run()
 
     assert run.status == "success" and run.errors_count == 0
@@ -245,7 +269,10 @@ def test_citilink_run_saves_matched_offers(db, make_component) -> None:
 
 
 def test_dns_clean_title() -> None:
-    assert clean_title("Процессор AMD Ryzen 5 7600X OEM [AM5, 6 x 4.7 ГГц, TDP 105 Вт]") == "Процессор AMD Ryzen 5 7600X OEM"
+    assert (
+        clean_title("Процессор AMD Ryzen 5 7600X OEM [AM5, 6 x 4.7 ГГц, TDP 105 Вт]")
+        == "Процессор AMD Ryzen 5 7600X OEM"
+    )
     assert clean_title("Без скобок") == "Без скобок"
 
 
@@ -270,7 +297,9 @@ def test_dns_run_partial_with_journal(db, make_component) -> None:
     cpu = make_component("cpu", brand="AMD", model="Ryzen 5 7600X", mpn="100-100000593WOF", prices={"dns": 1})
     x3d = make_component("cpu", brand="AMD", model="Ryzen 7 9800X3D", mpn="100-100001084WOF", prices={})
     gone = make_component("cpu", brand="Intel", model="Core i5-12400F", mpn="CM8071504555318", prices={})
-    broken = make_component("cpu", brand="AMD", model="Ryzen 5 5600", mpn="100-100000927BOX", prices={"dns": 12000})
+    broken = make_component(
+        "cpu", brand="AMD", model="Ryzen 5 5600", mpn="100-100000927BOX", prices={"dns": 12000}
+    )
     parser = DnsParser(db, fetcher=FakeFetcher(default=page(fixture("dns/catalog_processory.html"))))
     parser.pages_per_category = 1
     run = parser.run()
@@ -292,7 +321,9 @@ def test_dns_run_partial_with_journal(db, make_component) -> None:
     ("parser_cls", "blocked_page", "status"),
     [(DnsParser, "dns/blocked_403.html", 401), (OzonParser, "ozon/blocked_403.html", 403)],
 )
-def test_blocked_store_fails_cleanly_and_keeps_prices(db, make_component, parser_cls, blocked_page, status) -> None:
+def test_blocked_store_fails_cleanly_and_keeps_prices(
+    db, make_component, parser_cls, blocked_page, status
+) -> None:
     """Real anti-bot responses: the run is 'failed', the error is journaled, old prices stay."""
     cpu = make_component("cpu", prices={parser_cls.store: 20000})
     fetcher = FakeFetcher(default=page(fixture(blocked_page), status=status))
@@ -355,7 +386,9 @@ def test_ozon_accepts_only_new_in_stock_from_trusted_sellers(db, make_component)
 def test_ozon_untrusted_seller_is_skipped(db, make_component) -> None:
     make_component("cpu", brand="AMD", model="Ryzen 5 7600X", mpn="100-100000593WOF", prices={})
     parser = OzonParser(db, fetcher=FakeFetcher())
-    raw = RawOffer(store="ozon", url="https://www.ozon.ru/product/x/", mpn="100-100000593WOF", price=100, seller="Noname")
+    raw = RawOffer(
+        store="ozon", url="https://www.ozon.ru/product/x/", mpn="100-100000593WOF", price=100, seller="Noname"
+    )
     with pytest.raises(SkipOffer):
         parser.normalize(raw)
     raw.seller = None
@@ -413,7 +446,9 @@ def test_run_respects_page_limit(db) -> None:
 def test_empty_page_is_reported(db) -> None:
     run = TwoPageParser(db, fetcher=FakeFetcher(default=page(""))).run()
     assert run.status == "failed"
-    assert "не найдено ни одного товара" in db.scalar(select(ParserError.message).where(ParserError.run_id == run.id))
+    assert "не найдено ни одного товара" in db.scalar(
+        select(ParserError.message).where(ParserError.run_id == run.id)
+    )
 
 
 # ---------- fetcher: robots.txt and rate limit ----------
@@ -460,13 +495,17 @@ def test_fetcher_robots_edge_cases() -> None:
         forbidden.get("https://shop.test/catalog/")
     missing, _, _ = make_fetcher(FakeResponse("", 404))
     assert missing.get("https://shop.test/catalog/").status == 200
-    ignoring, session, _ = make_fetcher(FakeResponse("User-agent: *\nDisallow: /\n"), parser_respect_robots=False)
+    ignoring, session, _ = make_fetcher(
+        FakeResponse("User-agent: *\nDisallow: /\n"), parser_respect_robots=False
+    )
     assert ignoring.get("https://shop.test/catalog/").status == 200
     assert "https://shop.test/robots.txt" not in session.calls
 
 
 def test_fetcher_rate_limit_per_host() -> None:
-    fetcher, _, sleeps = make_fetcher(FakeResponse("", 404), parser_delay_seconds=3, parser_respect_robots=False)
+    fetcher, _, sleeps = make_fetcher(
+        FakeResponse("", 404), parser_delay_seconds=3, parser_respect_robots=False
+    )
     fetcher.get("https://shop.test/a")
     assert sleeps == []
     fetcher.get("https://shop.test/b")
@@ -515,7 +554,9 @@ def test_scheduler_isolates_store_failures(db) -> None:
 
     runs = {r.store: r for r in db.scalars(select(ParserRun))}
     assert runs["dns"].status == "failed" and runs["dns"].errors_count == 1
-    assert "driver exploded" in db.scalar(select(ParserError.message).where(ParserError.run_id == runs["dns"].id))
+    assert "driver exploded" in db.scalar(
+        select(ParserError.message).where(ParserError.run_id == runs["dns"].id)
+    )
     assert runs["citilink"].status == "success" and runs["citilink"].items_processed == 7
     assert all(r.trigger == "schedule" for r in runs.values())
     assert scheduler.process_queue() == 0
@@ -526,7 +567,9 @@ def test_scheduler_executes_admin_queued_run_and_recovers(db, client, admin_head
 
     scheduler = ParserScheduler(SessionLocal, {"citilink": OkParser})
     client.post("/api/admin/parsers/run", json={"store": "citilink"}, headers=admin_headers)
-    client.post("/api/admin/parsers/run", json={"store": "ozon"}, headers=admin_headers)  # no parser registered here
+    client.post(
+        "/api/admin/parsers/run", json={"store": "ozon"}, headers=admin_headers
+    )  # no parser registered here
     assert scheduler.process_queue() == 2
     runs = {r.store: r for r in db.scalars(select(ParserRun))}
     assert runs["citilink"].status == "success" and runs["citilink"].trigger == "manual"

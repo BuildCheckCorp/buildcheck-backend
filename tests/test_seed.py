@@ -20,6 +20,7 @@ from seed.load import run as _run
 def run(db) -> None:
     _run(db, with_demo=True)
 
+
 CATALOG = load_catalog_files()
 REFERENCE_BUILDS = load_reference_builds()
 TRUSTED = read_json(SEED_DIR / "trusted_sellers.json")
@@ -53,7 +54,11 @@ def test_catalog_covers_required_platforms() -> None:
 
 
 def test_catalog_offers_are_well_formed() -> None:
-    hosts = {"dns": "https://www.dns-shop.ru/", "citilink": "https://www.citilink.ru/", "ozon": "https://www.ozon.ru/"}
+    hosts = {
+        "dns": "https://www.dns-shop.ru/",
+        "citilink": "https://www.citilink.ru/",
+        "ozon": "https://www.ozon.ru/",
+    }
     stores_used = set()
     for _, entry in all_entries():
         offers = entry["offers"]
@@ -127,7 +132,13 @@ def parts_of(ref: dict) -> tuple[list[Part], dict[int, str]]:
     for index, item in enumerate(ref["items"], start=1):
         category, entry = by_mpn[normalize_mpn(item["mpn"])]
         parts.append(
-            Part(index, category, f"{entry['brand']} {entry['model']}", validate_specs(category, entry["specs"]), item.get("qty", 1))
+            Part(
+                index,
+                category,
+                f"{entry['brand']} {entry['model']}",
+                validate_specs(category, entry["specs"]),
+                item.get("qty", 1),
+            )
         )
         mpn_by_id[index] = normalize_mpn(item["mpn"])
     return parts, mpn_by_id
@@ -151,7 +162,9 @@ def test_reference_set_shape() -> None:
     compatible = [r for r in REFERENCE_BUILDS if r["expected"]["compatible"]]
     broken = [r for r in REFERENCE_BUILDS if not r["expected"]["compatible"]]
     assert len(compatible) == 2 and len(broken) == 3
-    error_sets = [frozenset(i["code"] for i in r["expected"]["issues"] if i["severity"] == "error") for r in broken]
+    error_sets = [
+        frozenset(i["code"] for i in r["expected"]["issues"] if i["severity"] == "error") for r in broken
+    ]
     assert len(set(error_sets)) == 3, "each broken build must demonstrate different errors"
     assert all(not (a & b) for i, a in enumerate(error_sets) for b in error_sets[i + 1 :])
 

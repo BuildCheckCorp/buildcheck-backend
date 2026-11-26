@@ -11,7 +11,8 @@ results page embeds its data as JSON in the `data-state` attribute of
     {"items": [{"action": {"link": "/product/...-123/"},
                 "mainState": [{"atom": {"type": "textAtom", "textAtom": {"text": "<title>"}}},
                               {"atom": {"type": "priceV2", "priceV2": {"price": [{"text": "18 350 ₽"}]}}},
-                              {"atom": {"type": "labelList", "labelList": {"items": [{"title": "<seller / badge>"}]}}}],
+                              {"atom": {"type": "labelList",
+                                        "labelList": {"items": [{"title": "<seller / badge>"}]}}}],
                 "multiButton": {...}  # present when the item can be added to the cart
                }]}
 

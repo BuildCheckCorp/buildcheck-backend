@@ -68,7 +68,9 @@ def replace_build_item(
 
 
 @router.post("/builds/{build_id}/share", response_model=ShareOut)
-def share_build(build_id: int, user: CurrentUser, services: ServicesDep, regenerate: bool = False) -> ShareOut:
+def share_build(
+    build_id: int, user: CurrentUser, services: ServicesDep, regenerate: bool = False
+) -> ShareOut:
     """Enable the public link (or issue a new one with `regenerate=true`)."""
     return services.builds.enable_share(user, build_id, regenerate)
 

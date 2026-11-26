@@ -207,7 +207,11 @@ class BaseParser(ABC):
         run.finished_at = datetime.now(UTC)
         self.db.commit()
         log.info(
-            "%s: %s, offers saved: %d, errors: %d", self.store, run.status, run.items_processed, run.errors_count
+            "%s: %s, offers saved: %d, errors: %d",
+            self.store,
+            run.status,
+            run.items_processed,
+            run.errors_count,
         )
         return run
 

@@ -11,7 +11,16 @@ def test_categories_with_counts(client, make_component) -> None:
     make_component("cpu")
     make_component("gpu")
     body = client.get("/api/categories").json()
-    assert [c["code"] for c in body] == ["cpu", "motherboard", "ram", "gpu", "psu", "case", "cooler", "storage"]
+    assert [c["code"] for c in body] == [
+        "cpu",
+        "motherboard",
+        "ram",
+        "gpu",
+        "psu",
+        "case",
+        "cooler",
+        "storage",
+    ]
     counts = {c["code"]: c["components_count"] for c in body}
     assert counts["cpu"] == 2 and counts["gpu"] == 1 and counts["ram"] == 0
     assert body[0]["name"] == "Процессоры"
@@ -19,7 +28,10 @@ def test_categories_with_counts(client, make_component) -> None:
 
 def test_component_card(client, make_component) -> None:
     cpu = make_component(
-        "cpu", brand="AMD", model="Ryzen 5 7600", mpn="100-100001015BOX",
+        "cpu",
+        brand="AMD",
+        model="Ryzen 5 7600",
+        mpn="100-100001015BOX",
         prices={"dns": 20000, "citilink": 19000, "ozon": (18000, False)},
     )
     body = client.get(f"/api/components/{cpu.id}").json()
@@ -56,8 +68,18 @@ def test_filter_by_price_and_stock_and_sort(client, make_component) -> None:
     assert ids(client.get("/api/components", params={"price_max": 30000})) == [cheap.id]
     assert gone.id not in ids(client.get("/api/components", params={"in_stock": True}))
     # parts without an in-stock price go last in both directions
-    assert ids(client.get("/api/components", params={"sort": "price_asc"})) == [cheap.id, mid.id, top.id, gone.id]
-    assert ids(client.get("/api/components", params={"sort": "price_desc"})) == [top.id, mid.id, cheap.id, gone.id]
+    assert ids(client.get("/api/components", params={"sort": "price_asc"})) == [
+        cheap.id,
+        mid.id,
+        top.id,
+        gone.id,
+    ]
+    assert ids(client.get("/api/components", params={"sort": "price_desc"})) == [
+        top.id,
+        mid.id,
+        cheap.id,
+        gone.id,
+    ]
     assert ids(client.get("/api/components", params={"sort": "name"})) == [cheap.id, mid.id, top.id, gone.id]
 
 
@@ -68,11 +90,16 @@ def test_filter_by_specs(client, make_component) -> None:
 
     assert ids(client.get("/api/components", params={"spec": "socket:AM4"})) == [am4.id]
     # same key = OR
-    assert set(ids(client.get("/api/components", params={"spec": ["socket:AM4", "socket:AM5"]}))) == {am5.id, am4.id}
+    assert set(ids(client.get("/api/components", params={"spec": ["socket:AM4", "socket:AM5"]}))) == {
+        am5.id,
+        am4.id,
+    }
     # list-valued spec: containment
     assert set(ids(client.get("/api/components", params={"spec": "mem_type:DDR4"}))) == {am4.id, intel.id}
     # different keys = AND
-    assert ids(client.get("/api/components", params={"spec": ["mem_type:DDR4", "socket:LGA1700"]})) == [intel.id]
+    assert ids(client.get("/api/components", params={"spec": ["mem_type:DDR4", "socket:LGA1700"]})) == [
+        intel.id
+    ]
     # numeric spec
     assert set(ids(client.get("/api/components", params={"spec": "tdp:105"}))) == {am5.id, am4.id, intel.id}
     assert client.get("/api/components", params={"spec": "broken"}).status_code == 422

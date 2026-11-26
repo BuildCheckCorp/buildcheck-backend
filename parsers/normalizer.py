@@ -17,14 +17,52 @@ _PRICE_JUNK = re.compile(r"[^\d.,]")
 
 # Words that stores add to titles but manufacturers do not use in model names.
 _NOISE_WORDS = {
-    "процессор", "видеокарта", "материнская", "плата", "оперативная", "память", "блок", "питания",
-    "корпус", "кулер", "накопитель", "ssd", "hdd", "oem", "box", "ret", "retail", "новый", "для",
-    "комплект", "система", "охлаждения", "жидкостного", "устройство", "охлаждение",
+    "процессор",
+    "видеокарта",
+    "материнская",
+    "плата",
+    "оперативная",
+    "память",
+    "блок",
+    "питания",
+    "корпус",
+    "кулер",
+    "накопитель",
+    "ssd",
+    "hdd",
+    "oem",
+    "box",
+    "ret",
+    "retail",
+    "новый",
+    "для",
+    "комплект",
+    "система",
+    "охлаждения",
+    "жидкостного",
+    "устройство",
+    "охлаждение",
 }
 
 
 # Tokens that turn a model into a different product.
-_VARIANT_MARKERS = {"ti", "super", "xt", "xtx", "pro", "max", "plus", "mini", "lite", "se", "v2", "ii", "f", "kf", "ks"}
+_VARIANT_MARKERS = {
+    "ti",
+    "super",
+    "xt",
+    "xtx",
+    "pro",
+    "max",
+    "plus",
+    "mini",
+    "lite",
+    "se",
+    "v2",
+    "ii",
+    "f",
+    "kf",
+    "ks",
+}
 
 
 def normalize_mpn(mpn: str | None) -> str:
@@ -115,7 +153,9 @@ class Normalizer:
         self._by_model: dict[str, int] | None = None
         self._by_mpn: dict[str, int] | None = None
 
-    def find_component(self, mpn: str | None, brand: str | None, model: str | None, title: str = "") -> tuple[int, str] | None:
+    def find_component(
+        self, mpn: str | None, brand: str | None, model: str | None, title: str = ""
+    ) -> tuple[int, str] | None:
         """Return (component_id, matched_by) or None when the product is not in the catalogue."""
         normalized = normalize_mpn(mpn)
         if normalized:

@@ -33,7 +33,8 @@ class StorageM2SlotsRule(BaseRule):
             return []
         return [
             Finding(
-                f"В сборке накопителей M.2: {count}, а слотов M.2 на плате {mb.title} — {mb.get('m2_slots')}.",
+                f"В сборке накопителей M.2: {count}, а слотов M.2 на плате {mb.title} — "
+                f"{mb.get('m2_slots')}.",
                 ids(*drives, mb),
             )
         ]
@@ -74,7 +75,8 @@ class CategoryLimitRule(BaseRule):
             if sum(p.qty for p in parts) > 1:
                 findings.append(
                     Finding(
-                        f"В сборке должна быть одна деталь категории «{CATEGORY_NAMES.get(category, category)}», "
+                        "В сборке должна быть одна деталь категории "
+                        f"«{CATEGORY_NAMES.get(category, category)}», "
                         f"а выбрано {sum(p.qty for p in parts)}.",
                         ids(*parts),
                     )

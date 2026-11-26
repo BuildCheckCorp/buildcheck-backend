@@ -126,13 +126,17 @@ class Fetcher:
                 timeout_ms = int(self.settings.parser_timeout_seconds * 1000)
                 response = page.goto(url, wait_until="domcontentloaded", timeout=timeout_ms)
                 self._let_page_render(page, wait_selector)
-                return FetchResult(url=page.url, status=response.status if response else 0, html=page.content())
+                return FetchResult(
+                    url=page.url, status=response.status if response else 0, html=page.content()
+                )
             finally:
                 page.close()
         except FetchError:
             raise
         except Exception as exc:  # noqa: BLE001 - Playwright raises many error types
-            raise FetchError(f"браузер не смог открыть страницу: {type(exc).__name__}: {str(exc)[:200]}") from exc
+            raise FetchError(
+                f"браузер не смог открыть страницу: {type(exc).__name__}: {str(exc)[:200]}"
+            ) from exc
 
     @staticmethod
     def _let_page_render(page: Any, wait_selector: str | None) -> None:
@@ -170,7 +174,11 @@ class Fetcher:
         return self._context
 
     def close(self) -> None:
-        for resource, method in ((self._context, "close"), (self._browser, "close"), (self._playwright, "stop")):
+        for resource, method in (
+            (self._context, "close"),
+            (self._browser, "close"),
+            (self._playwright, "stop"),
+        ):
             if resource is not None:
                 try:
                     getattr(resource, method)()

@@ -43,8 +43,7 @@ class RamSlotsRule(BaseRule):
             return []
         return [
             Finding(
-                f"В сборке {modules} модулей памяти, а на плате {mb.title} "
-                f"слотов — {mb.get('mem_slots')}.",
+                f"В сборке {modules} модулей памяти, а на плате {mb.title} слотов — {mb.get('mem_slots')}.",
                 ids(*rams, mb),
             )
         ]
@@ -109,7 +108,8 @@ class RamSpeedRule(BaseRule):
                 findings.append(
                     Finding(
                         f"Память {ram.title} рассчитана на {ram.get('speed')} МГц, а плата {mb.title} "
-                        f"поддерживает до {mb.get('max_mem_speed')} МГц — память заработает на меньшей частоте.",
+                        f"поддерживает до {mb.get('max_mem_speed')} МГц — "
+                        "память заработает на меньшей частоте.",
                         ids(ram, mb),
                     )
                 )

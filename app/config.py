@@ -3,7 +3,6 @@ from typing import Literal
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-
 PLACEHOLDERS = {"change-me", "changeme", "admin12345", "password", "secret", ""}
 
 
@@ -23,6 +22,8 @@ class Settings(BaseSettings):
     # Must be a deliverable-looking address: reserved domains such as .local are
     # rejected by e-mail validation and the administrator could not log in.
     admin_email: str = "admin@buildcheck.example.com"
+    # Login / registration / refresh attempts allowed per client address per minute (0 = off).
+    auth_rate_limit_per_minute: int = 20
     admin_password: str = "admin12345"
 
     # Comma-separated list of allowed origins.

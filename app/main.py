@@ -41,7 +41,9 @@ FIELD_NAMES = {
 def _describe_error(error: dict) -> str:
     """Russian text for one pydantic validation error."""
     kind, ctx = str(error.get("type", "")), error.get("ctx") or {}
-    location = [p for p in error.get("loc", []) if p not in ("body", "query", "path") and not isinstance(p, int)]
+    location = [
+        p for p in error.get("loc", []) if p not in ("body", "query", "path") and not isinstance(p, int)
+    ]
     field = str(location[-1]) if location else ""
     label = FIELD_NAMES.get(field, field)
     if field == "email" and kind in ("value_error", "string_type"):
@@ -112,10 +114,13 @@ def create_app() -> FastAPI:
     async def validation_error_handler(_: Request, exc: RequestValidationError) -> JSONResponse:
         return JSONResponse(
             status_code=422,
-            content={"detail": _validation_message(exc), "errors": [
-                {"loc": list(e.get("loc", [])), "msg": e.get("msg", ""), "type": e.get("type", "")}
-                for e in exc.errors()
-            ]},
+            content={
+                "detail": _validation_message(exc),
+                "errors": [
+                    {"loc": list(e.get("loc", [])), "msg": e.get("msg", ""), "type": e.get("type", "")}
+                    for e in exc.errors()
+                ],
+            },
         )
 
     app.include_router(api_router)

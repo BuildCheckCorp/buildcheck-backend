@@ -24,8 +24,15 @@ def cpu(**kw) -> Part:
 
 def mb(**kw) -> Part:
     base = dict(
-        socket="AM5", form_factor="ATX", mem_type="DDR5", mem_slots=4, max_mem=192,
-        m2_slots=2, sata_ports=4, max_mem_speed=6400, bios_update_for=[],
+        socket="AM5",
+        form_factor="ATX",
+        mem_type="DDR5",
+        mem_slots=4,
+        max_mem=192,
+        m2_slots=2,
+        sata_ports=4,
+        max_mem_speed=6400,
+        bios_update_for=[],
     )
     return part("motherboard", **{**base, **kw})
 
@@ -45,8 +52,11 @@ def psu(**kw) -> Part:
 
 def case(**kw) -> Part:
     base = dict(
-        supported_mb_form_factors=["ATX", "mATX", "Mini-ITX"], max_gpu_length_mm=360,
-        max_cooler_height_mm=165, psu_form_factor=["ATX"], supported_radiators_mm=[240, 360],
+        supported_mb_form_factors=["ATX", "mATX", "Mini-ITX"],
+        max_gpu_length_mm=360,
+        max_cooler_height_mm=165,
+        psu_form_factor=["ATX"],
+        supported_radiators_mm=[240, 360],
     )
     return part("case", **{**base, **kw})
 
@@ -90,7 +100,11 @@ CASES = [
     ("ram_slots", lambda: [ram(qty=3), mb()], lambda: [ram(qty=2), mb()]),
     ("ram_slots", lambda: [ram(modules=4), mb(mem_slots=2)], lambda: [ram(modules=4), mb()]),
     ("ram_capacity", lambda: [ram(capacity=128, qty=2), mb()], lambda: [ram(capacity=96, qty=2), mb()]),
-    ("mb_case_form_factor", lambda: [mb(), case(supported_mb_form_factors=["Mini-ITX"])], lambda: [mb(), case()]),
+    (
+        "mb_case_form_factor",
+        lambda: [mb(), case(supported_mb_form_factors=["Mini-ITX"])],
+        lambda: [mb(), case()],
+    ),
     ("gpu_case_length", lambda: [gpu(length_mm=361), case()], lambda: [gpu(length_mm=360), case()]),
     ("cooler_case_height", lambda: [cooler(height_mm=166), case()], lambda: [cooler(height_mm=165), case()]),
     (
@@ -99,11 +113,19 @@ CASES = [
         lambda: [cooler(type="aio", radiator_mm=360, height_mm=52), case()],
     ),
     ("cooler_cpu_socket", lambda: [cooler(supported_sockets=["AM4"]), cpu()], lambda: [cooler(), cpu()]),
-    ("psu_case_form_factor", lambda: [psu(), case(psu_form_factor=["SFX", "SFX-L"])], lambda: [psu(), case()]),
+    (
+        "psu_case_form_factor",
+        lambda: [psu(), case(psu_form_factor=["SFX", "SFX-L"])],
+        lambda: [psu(), case()],
+    ),
     # load = 142 + 200 + 75 = 417
     ("psu_wattage", lambda: [psu(wattage=400), cpu(), gpu()], lambda: [psu(wattage=650), cpu(), gpu()]),
     # no max_power: 105 * 1.3 = 137 (rounded) + 75 = 212
-    ("psu_wattage", lambda: [psu(wattage=200), cpu(max_power=None)], lambda: [psu(wattage=300), cpu(max_power=None)]),
+    (
+        "psu_wattage",
+        lambda: [psu(wattage=200), cpu(max_power=None)],
+        lambda: [psu(wattage=300), cpu(max_power=None)],
+    ),
     ("storage_m2_slots", lambda: [storage(qty=3), mb()], lambda: [storage(qty=2), mb()]),
     (
         "storage_m2_slots",
@@ -117,7 +139,11 @@ CASES = [
     ),
     ("no_video_output", lambda: [cpu(igpu=False)], lambda: [cpu(igpu=False), gpu()]),
     ("category_limit", lambda: [cpu(), cpu()], lambda: [ram(), ram(), storage(), storage()]),
-    ("category_limit", lambda: [part("gpu", 2, length_mm=200, tdp=100, recommended_psu=450)], lambda: [gpu()]),
+    (
+        "category_limit",
+        lambda: [part("gpu", 2, length_mm=200, tdp=100, recommended_psu=450)],
+        lambda: [gpu()],
+    ),
     # 500 >= load 417 but below the 650 the vendor recommends
     ("psu_recommended", lambda: [psu(wattage=500), cpu(), gpu()], lambda: [psu(wattage=650), cpu(), gpu()]),
     # 417 / 500 = 83% (no GPU recommendation in the way)

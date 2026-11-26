@@ -30,9 +30,13 @@ def _build(client, headers, items) -> dict:
 def test_replace_with_part_already_in_build_merges_quantities(client, register, make_component) -> None:
     headers = register()["headers"]
     kit_a, kit_b = make_component("ram"), make_component("ram")
-    build = _build(client, headers, [{"component_id": kit_a.id, "qty": 2}, {"component_id": kit_b.id, "qty": 1}])
+    build = _build(
+        client, headers, [{"component_id": kit_a.id, "qty": 2}, {"component_id": kit_b.id, "qty": 1}]
+    )
     body = client.post(
-        f"/api/builds/{build['id']}/items/{kit_a.id}/replace", json={"new_component_id": kit_b.id}, headers=headers
+        f"/api/builds/{build['id']}/items/{kit_a.id}/replace",
+        json={"new_component_id": kit_b.id},
+        headers=headers,
     ).json()
     assert [(i["component"]["id"], i["qty"]) for i in body["items"]] == [(kit_b.id, 3)]
 
@@ -46,12 +50,18 @@ def test_update_merges_duplicate_lines_like_create(client, register, make_compon
     updated = client.put(f"/api/builds/{created['id']}", json={"items": duplicated}, headers=headers).json()
     assert updated["items"][0]["qty"] == 5
     too_many = [{"component_id": ram.id, "qty": 5}, {"component_id": ram.id, "qty": 5}]
-    assert client.put(f"/api/builds/{created['id']}", json={"items": too_many}, headers=headers).status_code == 422
+    assert (
+        client.put(f"/api/builds/{created['id']}", json={"items": too_many}, headers=headers).status_code
+        == 422
+    )
 
 
 def test_huge_page_number_is_rejected_not_crashing(client, admin_headers) -> None:
     assert client.get("/api/components", params={"page": 10**20}).status_code == 422
-    assert client.get("/api/admin/parsers/runs", params={"page": 10**20}, headers=admin_headers).status_code == 422
+    assert (
+        client.get("/api/admin/parsers/runs", params={"page": 10**20}, headers=admin_headers).status_code
+        == 422
+    )
 
 
 # ---------- accounts ----------
@@ -89,11 +99,35 @@ def test_production_refuses_development_secrets() -> None:
     ).assert_production_ready()
 
 
+def test_login_attempts_are_rate_limited(client, register) -> None:
+    from app.api.ratelimit import SlidingWindowLimiter
+
+    register()
+    limit = Settings(_env_file=None).auth_rate_limit_per_minute
+    wrong = {"email": "user@example.com", "password": "wrong-password"}
+    statuses = [client.post("/api/auth/login", json=wrong).status_code for _ in range(limit + 2)]
+    assert statuses[:limit] == [401] * limit
+    assert statuses[limit:] == [429, 429]
+    blocked = client.post("/api/auth/login", json=wrong)
+    assert "Слишком много попыток" in blocked.json()["detail"] and int(blocked.headers["Retry-After"]) > 0
+    # other endpoints are counted separately
+    assert client.get("/api/categories").status_code == 200
+
+    now = [0.0]
+    limiter = SlidingWindowLimiter(window=60, clock=lambda: now[0])
+    assert [limiter.hit("a", 2) for _ in range(2)] == [0.0, 0.0]
+    assert limiter.hit("a", 2) > 0 and limiter.hit("b", 2) == 0.0
+    now[0] = 61
+    assert limiter.hit("a", 2) == 0.0  # the window has moved on
+
+
 def test_default_admin_can_log_in(client, db) -> None:
     """The out-of-the-box administrator address must pass e-mail validation."""
     defaults = Settings(_env_file=None)
     UserService(db).ensure_admin(defaults.admin_email, "some-admin-password")
-    response = client.post("/api/auth/login", json={"email": defaults.admin_email, "password": "some-admin-password"})
+    response = client.post(
+        "/api/auth/login", json={"email": defaults.admin_email, "password": "some-admin-password"}
+    )
     assert response.status_code == 200, response.text
     assert response.json()["user"]["role"] == "admin"
     with pytest.raises(RuntimeError, match="not a valid e-mail"):
@@ -106,7 +140,9 @@ def test_validation_messages_are_russian(client) -> None:
         assert response.status_code == 422
         return response.json()["detail"]
 
-    assert detail({"email": "nope", "password": "password123", "consent": True}) == "Адрес почты: указан неверно"
+    assert (
+        detail({"email": "nope", "password": "password123", "consent": True}) == "Адрес почты: указан неверно"
+    )
     assert detail({"email": "a@example.com", "password": "123", "consent": True}) == (
         "Пароль: слишком короткое значение (не меньше 8 символов)"
     )
@@ -124,7 +160,8 @@ def test_validation_messages_are_russian(client) -> None:
 def test_missing_components_are_listed_in_error_body(client, make_component) -> None:
     cpu = make_component("cpu")
     response = client.post(
-        "/api/configurator/evaluate", json={"items": [{"component_id": cpu.id}, {"component_id": 777001}, {"component_id": 777002}]}
+        "/api/configurator/evaluate",
+        json={"items": [{"component_id": cpu.id}, {"component_id": 777001}, {"component_id": 777002}]},
     )
     assert response.status_code == 422
     assert response.json()["missing_component_ids"] == [777001, 777002]
@@ -160,7 +197,9 @@ def test_storage_recommendations_respect_m2_slots(client, make_component) -> Non
     nvme = make_component("storage", interface="M.2 NVMe")
     nvme2 = make_component("storage", interface="M.2 NVMe")
     sata = make_component("storage", interface="SATA")
-    result = _recommend(client, {"category": "storage", "items": [{"component_id": board.id}, {"component_id": nvme.id}]})
+    result = _recommend(
+        client, {"category": "storage", "items": [{"component_id": board.id}, {"component_id": nvme.id}]}
+    )
     assert result[nvme2.id]["compatible"] is False
     assert result[sata.id]["compatible"] is True
 
@@ -197,7 +236,9 @@ class ListingParser(BaseParser):
         offers = []
         for token in html.split():
             mpn, price, stock = token.split(":")
-            offers.append(RawOffer(store=self.store, url=f"{url}#{price}", mpn=mpn, price=price, in_stock=stock == "y"))
+            offers.append(
+                RawOffer(store=self.store, url=f"{url}#{price}", mpn=mpn, price=price, in_stock=stock == "y")
+            )
         return offers
 
 
@@ -240,7 +281,12 @@ def test_ozon_marks_known_offer_out_of_stock(db, make_component) -> None:
     fresh = make_component("cpu", mpn="NEW-1", prices={})
     parser = OzonParser(db, fetcher=Pages({}))
     gone = RawOffer(
-        store="ozon", url="https://www.ozon.ru/product/x/", mpn="100-100001084WOF", price=47800, seller="DNS", in_stock=False
+        store="ozon",
+        url="https://www.ozon.ru/product/x/",
+        mpn="100-100001084WOF",
+        price=47800,
+        seller="DNS",
+        in_stock=False,
     )
     parser.save(parser.normalize(gone))
     db.commit()

@@ -1,14 +1,20 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Response, status
+from fastapi import APIRouter, Depends, Response, status
 
 from app.api.deps import CurrentUser, ServicesDep
+from app.api.ratelimit import limit_auth_attempts
 from app.schemas.auth import AuthOut, DeleteAccountIn, LoginIn, RefreshIn, RegisterIn, UserOut
 
 router = APIRouter(tags=["auth"])
 
 
-@router.post("/auth/register", response_model=AuthOut, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/auth/register",
+    response_model=AuthOut,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(limit_auth_attempts)],
+)
 def register(data: RegisterIn, services: ServicesDep) -> AuthOut:
     """Create an account. `consent` must be true (personal data policy)."""
     user = services.users.register(data.email, data.password, data.consent)
@@ -16,7 +22,7 @@ def register(data: RegisterIn, services: ServicesDep) -> AuthOut:
     return AuthOut(user=UserOut.model_validate(user), **tokens.model_dump())
 
 
-@router.post("/auth/login", response_model=AuthOut)
+@router.post("/auth/login", response_model=AuthOut, dependencies=[Depends(limit_auth_attempts)])
 def login(data: LoginIn, services: ServicesDep) -> AuthOut:
     user = services.users.authenticate(data.email, data.password)
     tokens = services.users.issue_tokens(user)

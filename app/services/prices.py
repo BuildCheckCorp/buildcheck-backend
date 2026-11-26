@@ -27,11 +27,7 @@ class PriceService:
     def visible_offers(self, component: Component) -> list[Offer]:
         """Offers shown to users: Ozon ones only from trusted sellers."""
         trusted = self.trusted_sellers()
-        return [
-            o
-            for o in component.offers
-            if o.store != "ozon" or normalize_seller(o.seller) in trusted
-        ]
+        return [o for o in component.offers if o.store != "ozon" or normalize_seller(o.seller) in trusted]
 
     def best_offer(self, component: Component) -> Offer | None:
         """Cheapest in-stock offer of a component, or None."""

@@ -1,7 +1,7 @@
 """Manual parser run from the command line (prints a journal summary).
 
-    python -m parsers.run citilink
-    python -m parsers.run all
+python -m parsers.run citilink
+python -m parsers.run all
 """
 
 from __future__ import annotations

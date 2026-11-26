@@ -187,7 +187,12 @@ def run(db: Session, with_demo: bool | None = None) -> None:
     ensure_trusted_sellers(db)
     components, offers = seed_catalog(db)
     builds = seed_reference_builds(db, admin.id)
-    log.info("demo catalogue: %d new components, %d new offers, %d new reference builds", components, offers, builds)
+    log.info(
+        "demo catalogue: %d new components, %d new offers, %d new reference builds",
+        components,
+        offers,
+        builds,
+    )
 
 
 def main() -> None:
