@@ -207,6 +207,26 @@ def test_storage_recommendations_respect_m2_slots(client, make_component) -> Non
 # ---------- parsers ----------
 
 
+def test_title_of_another_product_kind_is_not_matched(db, make_component) -> None:
+    """Seen live: a ready-made PC containing the CPU was saved as the CPU's price."""
+    from parsers.normalizer import OTHER_PRODUCT, Normalizer, product_kind
+
+    cpu = make_component("cpu", brand="AMD", model="Ryzen 7 9800X3D", mpn="100-100001084WOF")
+    normalizer = Normalizer(db)
+    pc = "Компьютер игровой iRU Game 720, AMD Ryzen 7 9800X3D, DDR5 32ГБ, RTX 5080, 2ТБ SSD"
+    assert product_kind(pc) == OTHER_PRODUCT
+    assert normalizer.find_component(None, None, None, pc) is None
+    board = "Материнская плата для AMD Ryzen 7 9800X3D, Socket AM5"
+    assert product_kind(board) == "motherboard"
+    assert normalizer.find_component(None, None, None, board) is None
+    real = "Процессор AMD Ryzen 7 9800X3D, AM5, OEM"
+    assert product_kind(real) == "cpu"
+    assert normalizer.find_component(None, None, None, real) == (cpu.id, "model")
+    assert product_kind("Устройство охлаждения(кулер) DeepCool AK620") == "cooler"
+    assert product_kind("SSD накопитель Samsung 990 PRO") == "storage"
+    assert product_kind("Samsung 990 PRO 1TB") is None
+
+
 def test_empty_search_result_is_not_an_error(db, make_component) -> None:
     from parsers.citilink.parser import CitilinkParser
 

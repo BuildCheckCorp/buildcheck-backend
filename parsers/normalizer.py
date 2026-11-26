@@ -65,6 +65,60 @@ _VARIANT_MARKERS = {
 }
 
 
+OTHER_PRODUCT = "other"
+
+# How stores start product titles -> catalogue category. Checked in order.
+_KIND_PREFIXES: list[tuple[tuple[str, ...], str]] = [
+    (
+        (
+            "компьютер",
+            "системный блок",
+            "игровой",
+            "ноутбук",
+            "моноблок",
+            "неттоп",
+            "сервер",
+            "планшет",
+            "монитор",
+            "комплект",
+            "набор",
+            "мини пк",
+            "платформа",
+        ),
+        OTHER_PRODUCT,
+    ),
+    (("процессор",), "cpu"),
+    (("материнская плата", "системная плата"), "motherboard"),
+    (("оперативная память", "модуль памяти", "память оперативная", "комплект памяти"), "ram"),
+    (("видеокарта",), "gpu"),
+    (("блок питания",), "psu"),
+    (("корпус",), "case"),
+    (
+        (
+            "кулер",
+            "устройство охлаждения",
+            "система охлаждения",
+            "система жидкостного охлаждения",
+            "система водяного охлаждения",
+            "сжо",
+            "водяное охлаждение",
+        ),
+        "cooler",
+    ),
+    (("ssd", "накопитель", "жесткий диск", "жёсткий диск", "твердотельный", "hdd"), "storage"),
+]
+
+
+def product_kind(title: str | None) -> str | None:
+    """Catalogue category named at the start of a store title, OTHER_PRODUCT for
+    things that merely contain components (PCs, laptops), None when unknown."""
+    head = normalize_text(title)
+    for prefixes, kind in _KIND_PREFIXES:
+        if any(head.startswith(prefix) for prefix in prefixes):
+            return kind
+    return None
+
+
 def normalize_mpn(mpn: str | None) -> str:
     """Manufacturer part number in canonical form: upper case, no spaces/dashes/slashes/dots."""
     return _MPN_STRIP.sub("", (mpn or "").strip()).upper()
@@ -152,6 +206,7 @@ class Normalizer:
         self.db = db
         self._by_model: dict[str, int] | None = None
         self._by_mpn: dict[str, int] | None = None
+        self._categories: dict[int, str] | None = None
 
     def find_component(
         self, mpn: str | None, brand: str | None, model: str | None, title: str = ""
@@ -189,10 +244,16 @@ class Normalizer:
         title_tokens = set(normalize_text(text).split())
         if not title_tokens:
             return None
+        kind = product_kind(text)
+        if kind == OTHER_PRODUCT:
+            return None  # a ready-made PC "with Ryzen 7 9800X3D" is not that processor
+        categories = self._category_index()
         matches: list[tuple[int, int]] = []
         for key, component_id in self._model_index().items():
             tokens = set(key.split())
             if len(tokens) < 3 or not tokens <= title_tokens:
+                continue
+            if kind is not None and categories.get(component_id) != kind:
                 continue
             if (title_tokens & _VARIANT_MARKERS) - tokens:
                 continue
@@ -203,6 +264,11 @@ class Normalizer:
         if len(matches) > 1 and matches[0][0] == matches[1][0] and matches[0][1] != matches[1][1]:
             return None
         return matches[0][1]
+
+    def _category_index(self) -> dict[int, str]:
+        if self._categories is None:
+            self._categories = dict(self.db.execute(select(Component.id, Component.category)).all())
+        return self._categories
 
     def _mpn_index(self) -> dict[str, int]:
         if self._by_mpn is None:
