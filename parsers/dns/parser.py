@@ -51,6 +51,7 @@ class DnsParser(BaseParser):
     store = "dns"
     title = "DNS"
     needs_browser = True
+    wait_selector = "div.catalog-product .product-buy__price"
     pages_per_category = 2
 
     def start_urls(self) -> list[str]:

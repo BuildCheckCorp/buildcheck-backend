@@ -50,7 +50,7 @@ class FakeFetcher:
         self.requested: list[str] = []
         self.closed = False
 
-    def get(self, url: str, browser: bool = False) -> FetchResult:
+    def get(self, url: str, browser: bool = False, wait_selector: str | None = None) -> FetchResult:
         self.requested.append(url)
         result = self.pages.get(url, self.default)
         if result is None:

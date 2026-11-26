@@ -98,12 +98,17 @@ class Fetcher:
 
     # ---- fetching ----
 
-    def get(self, url: str, browser: bool = False) -> FetchResult:
+    def get(self, url: str, browser: bool = False, wait_selector: str | None = None) -> FetchResult:
+        """Download a page.
+
+        `wait_selector` (browser mode): CSS selector of the content the caller
+        is after; the page is given time to render it before the HTML is taken.
+        """
         if not self.allowed_by_robots(url):
             raise RobotsDisallowed(f"robots.txt запрещает адрес {url}")
         self._throttle(urlsplit(url).netloc)
         if browser and self.settings.parser_use_browser:
-            return self._get_with_browser(url)
+            return self._get_with_browser(url, wait_selector)
         try:
             response = self._session.get(url, timeout=self.settings.parser_timeout_seconds)
         except requests.RequestException as exc:
@@ -111,14 +116,14 @@ class Fetcher:
         response.encoding = response.encoding or "utf-8"
         return FetchResult(url=response.url, status=response.status_code, html=response.text)
 
-    def _get_with_browser(self, url: str) -> FetchResult:
+    def _get_with_browser(self, url: str, wait_selector: str | None = None) -> FetchResult:
         try:
             context = self._browser_context()
             page = context.new_page()
             try:
                 timeout_ms = int(self.settings.parser_timeout_seconds * 1000)
                 response = page.goto(url, wait_until="domcontentloaded", timeout=timeout_ms)
-                page.wait_for_timeout(4000)  # let client-side rendering finish
+                self._let_page_render(page, wait_selector)
                 return FetchResult(url=page.url, status=response.status if response else 0, html=page.content())
             finally:
                 page.close()
@@ -127,18 +132,39 @@ class Fetcher:
         except Exception as exc:  # noqa: BLE001 - Playwright raises many error types
             raise FetchError(f"браузер не смог открыть страницу: {type(exc).__name__}: {str(exc)[:200]}") from exc
 
+    @staticmethod
+    def _let_page_render(page: Any, wait_selector: str | None) -> None:
+        """Wait for client-side rendering: the wanted content, then lazy-loaded rows."""
+        if wait_selector:
+            try:
+                page.wait_for_selector(wait_selector, timeout=12_000, state="attached")
+            except Exception:  # noqa: BLE001 - absent content is the parser's call (empty / blocked page)
+                page.wait_for_timeout(1000)
+                return
+        else:
+            page.wait_for_timeout(4000)
+        # Listings render further rows only when scrolled into view.
+        for _ in range(6):
+            page.mouse.wheel(0, 2500)
+            page.wait_for_timeout(350)
+
     def _browser_context(self) -> Any:
         if self._context is None:
             from playwright.sync_api import sync_playwright
 
             self._playwright = sync_playwright().start()
             self._browser = self._playwright.chromium.launch(headless=True)
-            self._context = self._browser.new_context(
-                locale="ru-RU",
-                timezone_id="Europe/Moscow",
-                viewport={"width": 1366, "height": 900},
-                user_agent=self.user_agent,
-            )
+            options: dict[str, Any] = {
+                "locale": "ru-RU",
+                "timezone_id": "Europe/Moscow",
+                "viewport": {"width": 1366, "height": 900},
+            }
+            # The browser keeps its own User-Agent unless one is configured explicitly:
+            # a string that contradicts the real engine version makes sites serve
+            # degraded pages (observed on Citilink).
+            if self.settings.parser_user_agent:
+                options["user_agent"] = self.settings.parser_user_agent
+            self._context = self._browser.new_context(**options)
         return self._context
 
     def close(self) -> None:

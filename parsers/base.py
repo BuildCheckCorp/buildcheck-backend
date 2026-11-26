@@ -47,6 +47,8 @@ class BaseParser(ABC):
     title: ClassVar[str]
     # Render pages in headless Chromium instead of plain HTTP.
     needs_browser: ClassVar[bool] = False
+    # CSS selector of a product card: in browser mode the page is given time to render it.
+    wait_selector: ClassVar[str | None] = None
     # Stop the whole run after the first block instead of hammering the site.
     stop_on_block: ClassVar[bool] = True
 
@@ -98,7 +100,7 @@ class BaseParser(ABC):
 
     def fetch(self, url: str) -> str:
         """Download a page; raises FetchError or ParserBlocked."""
-        result = self.fetcher.get(url, browser=self.needs_browser)
+        result = self.fetcher.get(url, browser=self.needs_browser, wait_selector=self.wait_selector)
         if self.looks_blocked(result.status, result.html):
             raise ParserBlocked(f"магазин не отдал страницу (HTTP {result.status}, защита от ботов)")
         if result.status >= 400:

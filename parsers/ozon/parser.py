@@ -58,6 +58,7 @@ class OzonParser(BaseParser):
     store = "ozon"
     title = "Ozon"
     needs_browser = True
+    wait_selector = 'div[id^="state-searchResultsV2"]'
 
     def start_urls(self) -> list[str]:
         """Search pages for catalogue components, least recently updated first."""

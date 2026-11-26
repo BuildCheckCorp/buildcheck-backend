@@ -52,6 +52,7 @@ class CitilinkParser(BaseParser):
     store = "citilink"
     title = "Ситилинк"
     needs_browser = True
+    wait_selector = '[data-meta-name="SnippetProductVerticalLayout"]'
     pages_per_category = 2
 
     def start_urls(self) -> list[str]:
@@ -80,6 +81,8 @@ class CitilinkParser(BaseParser):
         if not link:
             return None
         name, code = split_title(link.get("title") or link.get_text(" ", strip=True))
+        if not name:
+            return None  # placeholder card (advertising slot, skeleton)
         price_node = card.find(attrs={"data-meta-name": "Snippet__price"})
         price_text = price_node.get_text(" ", strip=True) if price_node else None
         buttons = " ".join(b.get_text(" ", strip=True).lower() for b in card.find_all("button"))
