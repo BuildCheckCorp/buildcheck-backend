@@ -7,7 +7,7 @@
     "offers": [
       {"store": "dns", "price": 21999, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=MAG%20B650%20TOMAHAWK%20WIFI"},
       {"store": "citilink", "price": 22490, "in_stock": true, "url": "https://www.citilink.ru/search/?text=MAG%20B650%20TOMAHAWK%20WIFI"},
-      {"store": "ozon", "price": 21290, "in_stock": true, "url": "https://www.ozon.ru/search/?text=MAG%20B650%20TOMAHAWK%20WIFI", "seller": "MSI Official Store"}
+      {"store": "ozon", "price": 21290, "in_stock": true, "url": "https://www.ozon.ru/search/?text=MAG%20B650%20TOMAHAWK%20WIFI", "seller": "OZON"}
     ]
   },
   {
@@ -18,7 +18,7 @@
     "offers": [
       {"store": "dns", "price": 29999, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=MAG%20X870%20TOMAHAWK%20WIFI"},
       {"store": "citilink", "price": 30790, "in_stock": true, "url": "https://www.citilink.ru/search/?text=MAG%20X870%20TOMAHAWK%20WIFI"},
-      {"store": "ozon", "price": 29190, "in_stock": true, "url": "https://www.ozon.ru/search/?text=MAG%20X870%20TOMAHAWK%20WIFI", "seller": "MSI Official Store"}
+      {"store": "ozon", "price": 29190, "in_stock": true, "url": "https://www.ozon.ru/search/?text=MAG%20X870%20TOMAHAWK%20WIFI", "seller": "OZON"}
     ]
   },
   {
@@ -29,7 +29,7 @@
     "offers": [
       {"store": "dns", "price": 14999, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=PRO%20B650M-A%20WIFI"},
       {"store": "citilink", "price": 15390, "in_stock": true, "url": "https://www.citilink.ru/search/?text=PRO%20B650M-A%20WIFI"},
-      {"store": "ozon", "price": 14490, "in_stock": false, "url": "https://www.ozon.ru/search/?text=PRO%20B650M-A%20WIFI", "seller": "MSI Official Store"}
+      {"store": "ozon", "price": 14490, "in_stock": false, "url": "https://www.ozon.ru/search/?text=PRO%20B650M-A%20WIFI", "seller": "OZON"}
     ]
   },
   {
@@ -39,7 +39,7 @@
     "specs": {"socket": "AM5", "form_factor": "Mini-ITX", "mem_type": "DDR5", "mem_slots": 2, "max_mem": 128, "chipset": "B650", "m2_slots": 2, "sata_ports": 4, "max_mem_speed": 7200, "bios_update_for": ["Ryzen 9000"]},
     "offers": [
       {"store": "dns", "price": 24999, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=MPG%20B650I%20EDGE%20WIFI"},
-      {"store": "ozon", "price": 24190, "in_stock": true, "url": "https://www.ozon.ru/search/?text=MPG%20B650I%20EDGE%20WIFI", "seller": "MSI Official Store"}
+      {"store": "ozon", "price": 24190, "in_stock": true, "url": "https://www.ozon.ru/search/?text=MPG%20B650I%20EDGE%20WIFI", "seller": "OZON"}
     ]
   },
   {
@@ -72,7 +72,7 @@
     "offers": [
       {"store": "dns", "price": 11499, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=PRO%20B760M-A%20DDR4%20II"},
       {"store": "citilink", "price": 11790, "in_stock": true, "url": "https://www.citilink.ru/search/?text=PRO%20B760M-A%20DDR4%20II"},
-      {"store": "ozon", "price": 11190, "in_stock": true, "url": "https://www.ozon.ru/search/?text=PRO%20B760M-A%20DDR4%20II", "seller": "MSI Official Store"}
+      {"store": "ozon", "price": 11190, "in_stock": true, "url": "https://www.ozon.ru/search/?text=PRO%20B760M-A%20DDR4%20II", "seller": "OZON"}
     ]
   },
   {
@@ -93,7 +93,7 @@
     "offers": [
       {"store": "dns", "price": 22999, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=PRO%20Z790-A%20WIFI"},
       {"store": "citilink", "price": 23490, "in_stock": true, "url": "https://www.citilink.ru/search/?text=PRO%20Z790-A%20WIFI"},
-      {"store": "ozon", "price": 22390, "in_stock": true, "url": "https://www.ozon.ru/search/?text=PRO%20Z790-A%20WIFI", "seller": "MSI Official Store"}
+      {"store": "ozon", "price": 22390, "in_stock": true, "url": "https://www.ozon.ru/search/?text=PRO%20Z790-A%20WIFI", "seller": "OZON"}
     ]
   },
   {
@@ -104,7 +104,7 @@
     "offers": [
       {"store": "dns", "price": 32999, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=MAG%20Z890%20TOMAHAWK%20WIFI"},
       {"store": "citilink", "price": 33790, "in_stock": true, "url": "https://www.citilink.ru/search/?text=MAG%20Z890%20TOMAHAWK%20WIFI"},
-      {"store": "ozon", "price": 32190, "in_stock": true, "url": "https://www.ozon.ru/search/?text=MAG%20Z890%20TOMAHAWK%20WIFI", "seller": "MSI Official Store"}
+      {"store": "ozon", "price": 32190, "in_stock": true, "url": "https://www.ozon.ru/search/?text=MAG%20Z890%20TOMAHAWK%20WIFI", "seller": "OZON"}
     ]
   },
   {

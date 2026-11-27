@@ -9,6 +9,7 @@ Fixtures (tests/fixtures):
 
 from __future__ import annotations
 
+import json
 from decimal import Decimal
 from pathlib import Path
 
@@ -17,6 +18,7 @@ from sqlalchemy import select
 
 from app.config import Settings
 from app.models import Offer, ParserError, ParserRun, TrustedSeller
+from app.services.prices import normalize_seller
 from parsers.base import BaseParser, ParserBlocked
 from parsers.citilink.parser import CitilinkParser, split_title
 from parsers.dns.parser import DnsParser, clean_title
@@ -398,6 +400,60 @@ def test_ozon_untrusted_seller_is_skipped(db, make_component) -> None:
     assert parser.normalize(raw).seller == "ozon"
 
 
+SEED_SELLERS: list[str] = json.loads(
+    (Path(__file__).resolve().parents[2] / "seed" / "trusted_sellers.json").read_text(encoding="utf-8")
+)
+
+
+def _ozon_item(name: str, where: str) -> dict:
+    """One searchResultsV2 item whose seller is given in one of the three places Ozon uses."""
+    labels = [{"title": "Оригинал"}]
+    item: dict = {
+        "action": {"link": "/product/protsessor-amd-ryzen-5-7600x-oem-1041234567/?at=x"},
+        "multiButton": {"ozonButton": {"addToCartButtonWithQuantity": {"text": "В корзину"}}},
+    }
+    if where == "sellerName":
+        item["sellerName"] = name
+    elif where == "seller.name":
+        item["seller"] = {"name": name}
+    else:
+        labels.append({"title": f"Продавец: {name}"})
+    item["mainState"] = [
+        {"atom": {"type": "priceV2", "priceV2": {"price": [{"text": "18 350 ₽"}]}}},
+        {
+            "atom": {
+                "type": "textAtom",
+                "textAtom": {"text": "AMD Процессор Ryzen 5 7600X OEM (100-100000593WOF)"},
+            }
+        },
+        {"atom": {"type": "labelList", "labelList": {"items": labels}}},
+    ]
+    return item
+
+
+@pytest.mark.parametrize("name", SEED_SELLERS)
+def test_ozon_accepts_every_trusted_seller_from_seed(db, make_component, name) -> None:
+    """Each seller of seed/trusted_sellers.json is read from a search card and accepted."""
+    for seller in SEED_SELLERS:
+        if normalize_seller(seller) != "ozon":  # OZON is already added by conftest
+            db.add(TrustedSeller(name=seller, name_normalized=normalize_seller(seller)))
+    db.commit()
+    make_component("cpu", brand="AMD", model="Ryzen 5 7600X", mpn="100-100000593WOF", prices={})
+    parser = OzonParser(db, fetcher=FakeFetcher())
+
+    for where in ("sellerName", "seller.name", "label"):
+        raw = parser._parse_item(_ozon_item(name, where))
+        assert raw is not None and raw.seller == name, where
+        assert normalize_seller(parser.normalize(raw).seller) == normalize_seller(name), where
+
+    raw.seller = f"  {name.upper()}  "  # case and spaces do not matter
+    parser.normalize(raw)
+    for lookalike in (f"{name} Shop", f"{name}-Маркет", name[:-1]):
+        raw.seller = lookalike
+        with pytest.raises(SkipOffer):
+            parser.normalize(raw)
+
+
 # ---------- pipeline behaviour ----------
 
 
@@ -482,7 +538,9 @@ def make_fetcher(robots: FakeResponse, **settings) -> tuple[Fetcher, FakeSession
 
 
 def test_fetcher_respects_robots_txt() -> None:
-    fetcher, session, _ = make_fetcher(FakeResponse("User-agent: *\nDisallow: /search/\n"))
+    fetcher, session, _ = make_fetcher(
+        FakeResponse("User-agent: *\nDisallow: /search/\n"), parser_respect_robots=True
+    )
     with pytest.raises(RobotsDisallowed):
         fetcher.get("https://shop.test/search/?q=1")
     assert fetcher.get("https://shop.test/catalog/cpu/").html == "<html>ok</html>"
@@ -490,10 +548,10 @@ def test_fetcher_respects_robots_txt() -> None:
 
 
 def test_fetcher_robots_edge_cases() -> None:
-    forbidden, _, _ = make_fetcher(FakeResponse("", 403))
+    forbidden, _, _ = make_fetcher(FakeResponse("", 403), parser_respect_robots=True)
     with pytest.raises(RobotsDisallowed):
         forbidden.get("https://shop.test/catalog/")
-    missing, _, _ = make_fetcher(FakeResponse("", 404))
+    missing, _, _ = make_fetcher(FakeResponse("", 404), parser_respect_robots=True)
     assert missing.get("https://shop.test/catalog/").status == 200
     ignoring, session, _ = make_fetcher(
         FakeResponse("User-agent: *\nDisallow: /\n"), parser_respect_robots=False

@@ -115,7 +115,7 @@
     "offers": [
       {"store": "dns", "price": 25899, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=BX8071514600K"},
       {"store": "citilink", "price": 26490, "in_stock": true, "url": "https://www.citilink.ru/search/?text=BX8071514600K"},
-      {"store": "ozon", "price": 25190, "in_stock": true, "url": "https://www.ozon.ru/search/?text=BX8071514600K", "seller": "Ситилинк"}
+      {"store": "ozon", "price": 25190, "in_stock": true, "url": "https://www.ozon.ru/search/?text=BX8071514600K", "seller": "Ситилинк Доставка"}
     ]
   },
   {

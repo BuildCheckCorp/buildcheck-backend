@@ -91,7 +91,7 @@ Environment variables (see `.env.example`):
 | `AUTH_RATE_LIMIT_PER_MINUTE` | 20 | login / registration attempts per client address |
 | `CORS_ORIGINS` | localhost + desktop | comma-separated allowed origins |
 | `SEED_ON_START` | `true` | load the demo catalogue |
-| `PARSER_RESPECT_ROBOTS` | `true` | obey robots.txt |
+| `PARSER_RESPECT_ROBOTS` | `false` | obey robots.txt (off: Ozon hides even robots.txt behind its anti-bot page) |
 | `PARSER_DELAY_SECONDS` | 3 | pause between requests to one site |
 | `PARSER_TIMEOUT_SECONDS` | 20 | page load timeout |
 | `PARSER_MAX_PAGES_PER_RUN` | 100 | page budget of one store update |
@@ -158,7 +158,8 @@ are in the module docstring; an example is `seed/examples/price-import-example.c
 
 ## Parser rules
 
-- at most one request per `PARSER_DELAY_SECONDS` to a site, robots.txt honoured by default;
+- at most one request per `PARSER_DELAY_SECONDS` to a site; robots.txt is ignored unless
+  `PARSER_RESPECT_ROBOTS=true`;
 - HTTP 429 is honoured: pause (`Retry-After`, default 30 s), longer interval, one retry;
 - only price, availability, link and (Ozon) seller are stored — no descriptions, no images;
 - Ozon: only new, in-stock offers from sellers listed in `trusted_sellers`;

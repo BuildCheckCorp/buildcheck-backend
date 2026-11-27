@@ -29,7 +29,7 @@
     "offers": [
       {"store": "dns", "price": 5499, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=306-7ZP2B11-CE0"},
       {"store": "citilink", "price": 5690, "in_stock": true, "url": "https://www.citilink.ru/search/?text=306-7ZP2B11-CE0"},
-      {"store": "ozon", "price": 5290, "in_stock": true, "url": "https://www.ozon.ru/search/?text=306-7ZP2B11-CE0", "seller": "MSI Official Store"}
+      {"store": "ozon", "price": 5290, "in_stock": true, "url": "https://www.ozon.ru/search/?text=306-7ZP2B11-CE0", "seller": "OZON"}
     ]
   },
   {

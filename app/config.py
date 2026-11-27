@@ -34,7 +34,9 @@ class Settings(BaseSettings):
     # Parsers
     # Empty = the default of the HTTP client / the bundled Chromium.
     parser_user_agent: str = ""
-    parser_respect_robots: bool = True
+    # Off by default: Ozon serves even robots.txt through its anti-bot page, so honouring it
+    # closes the whole site. Set PARSER_RESPECT_ROBOTS=true to obey robots.txt again.
+    parser_respect_robots: bool = False
     parser_delay_seconds: float = 3.0
     parser_timeout_seconds: float = 20.0
     # Upper bound of pages one store run may request.

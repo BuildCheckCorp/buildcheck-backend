@@ -7,7 +7,7 @@
     "offers": [
       {"store": "dns", "price": 31999, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=GV-N4060WF2OC-8GD"},
       {"store": "citilink", "price": 32790, "in_stock": true, "url": "https://www.citilink.ru/search/?text=GV-N4060WF2OC-8GD"},
-      {"store": "ozon", "price": 30990, "in_stock": true, "url": "https://www.ozon.ru/search/?text=GV-N4060WF2OC-8GD", "seller": "Gigabyte Official Store"}
+      {"store": "ozon", "price": 30990, "in_stock": true, "url": "https://www.ozon.ru/search/?text=GV-N4060WF2OC-8GD", "seller": "OZON"}
     ]
   },
   {
@@ -18,7 +18,7 @@
     "offers": [
       {"store": "dns", "price": 32499, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=RTX%204060%20VENTUS%202X%20BLACK%208G%20OC"},
       {"store": "citilink", "price": 33290, "in_stock": true, "url": "https://www.citilink.ru/search/?text=RTX%204060%20VENTUS%202X%20BLACK%208G%20OC"},
-      {"store": "ozon", "price": 31690, "in_stock": true, "url": "https://www.ozon.ru/search/?text=RTX%204060%20VENTUS%202X%20BLACK%208G%20OC", "seller": "MSI Official Store"}
+      {"store": "ozon", "price": 31690, "in_stock": true, "url": "https://www.ozon.ru/search/?text=RTX%204060%20VENTUS%202X%20BLACK%208G%20OC", "seller": "OZON"}
     ]
   },
   {
@@ -40,7 +40,7 @@
     "offers": [
       {"store": "dns", "price": 59999, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=G5070-12V2C"},
       {"store": "citilink", "price": 61490, "in_stock": true, "url": "https://www.citilink.ru/search/?text=G5070-12V2C"},
-      {"store": "ozon", "price": 58490, "in_stock": true, "url": "https://www.ozon.ru/search/?text=G5070-12V2C", "seller": "MSI Official Store"}
+      {"store": "ozon", "price": 58490, "in_stock": true, "url": "https://www.ozon.ru/search/?text=G5070-12V2C", "seller": "OZON"}
     ]
   },
   {
@@ -73,7 +73,7 @@
     "offers": [
       {"store": "dns", "price": 219999, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=GV-N4090GAMING%20OC-24GD"},
       {"store": "citilink", "price": 225990, "in_stock": true, "url": "https://www.citilink.ru/search/?text=GV-N4090GAMING%20OC-24GD"},
-      {"store": "ozon", "price": 214990, "in_stock": true, "url": "https://www.ozon.ru/search/?text=GV-N4090GAMING%20OC-24GD", "seller": "Gigabyte Official Store"}
+      {"store": "ozon", "price": 214990, "in_stock": true, "url": "https://www.ozon.ru/search/?text=GV-N4090GAMING%20OC-24GD", "seller": "OZON"}
     ]
   },
   {
@@ -94,7 +94,7 @@
     "specs": {"length_mm": 359, "tdp": 575, "recommended_psu": 1000, "slots": 3.5, "power_connector": "12V-2x6", "vram_gb": 32},
     "offers": [
       {"store": "dns", "price": 289999, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=G5090-32GTC"},
-      {"store": "ozon", "price": 284990, "in_stock": true, "url": "https://www.ozon.ru/search/?text=G5090-32GTC", "seller": "MSI Official Store"}
+      {"store": "ozon", "price": 284990, "in_stock": true, "url": "https://www.ozon.ru/search/?text=G5090-32GTC", "seller": "OZON"}
     ]
   }
 ]
