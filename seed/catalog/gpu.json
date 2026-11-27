@@ -25,7 +25,7 @@
     "brand": "Sapphire",
     "model": "PULSE Radeon RX 7600 8GB",
     "mpn": "11324-01-20G",
-    "specs": {"length_mm": 240, "tdp": 165, "recommended_psu": 550, "slots": 2, "power_connector": "8-pin", "vram_gb": 8},
+    "specs": {"length_mm": 240, "tdp": 185, "recommended_psu": 550, "slots": 2, "power_connector": "8-pin", "vram_gb": 8},
     "offers": [
       {"store": "dns", "price": 28999, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=11324-01-20G"},
       {"store": "citilink", "price": 29690, "in_stock": false, "url": "https://www.citilink.ru/search/?text=11324-01-20G"},

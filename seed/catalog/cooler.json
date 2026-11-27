@@ -45,7 +45,7 @@
     "brand": "Arctic",
     "model": "Freezer 36 Black",
     "mpn": "ACFRE00123A",
-    "specs": {"supported_sockets": ["LGA1851", "LGA1700", "AM5", "AM4"], "height_mm": 159, "type": "air", "tdp_rating": 220},
+    "specs": {"supported_sockets": ["LGA1851", "LGA1700", "AM5", "AM4"], "height_mm": 159, "type": "air"},
     "offers": [
       {"store": "dns", "price": 3499, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=ACFRE00123A"},
       {"store": "citilink", "price": 3590, "in_stock": true, "url": "https://www.citilink.ru/search/?text=ACFRE00123A"},

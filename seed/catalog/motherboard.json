@@ -46,7 +46,7 @@
     "brand": "MSI",
     "model": "MAG B550 TOMAHAWK",
     "mpn": "MAG B550 TOMAHAWK",
-    "specs": {"socket": "AM4", "form_factor": "ATX", "mem_type": "DDR4", "mem_slots": 4, "max_mem": 128, "chipset": "B550", "m2_slots": 2, "sata_ports": 6, "max_mem_speed": 5100, "bios_update_for": []},
+    "specs": {"socket": "AM4", "form_factor": "ATX", "mem_type": "DDR4", "mem_slots": 4, "max_mem": 128, "chipset": "B550", "m2_slots": 2, "sata_ports": 6, "max_mem_speed": 5100, "bios_update_for": ["Ryzen 5000"]},
     "offers": [
       {"store": "dns", "price": 13899, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=MAG%20B550%20TOMAHAWK"},
       {"store": "citilink", "price": 14290, "in_stock": true, "url": "https://www.citilink.ru/search/?text=MAG%20B550%20TOMAHAWK"},
@@ -57,7 +57,7 @@
     "brand": "MSI",
     "model": "B550M PRO-VDH WIFI",
     "mpn": "B550M PRO-VDH WIFI",
-    "specs": {"socket": "AM4", "form_factor": "mATX", "mem_type": "DDR4", "mem_slots": 4, "max_mem": 128, "chipset": "B550", "m2_slots": 2, "sata_ports": 4, "max_mem_speed": 4400, "bios_update_for": []},
+    "specs": {"socket": "AM4", "form_factor": "mATX", "mem_type": "DDR4", "mem_slots": 4, "max_mem": 128, "chipset": "B550", "m2_slots": 2, "sata_ports": 4, "max_mem_speed": 4400, "bios_update_for": ["Ryzen 5000"]},
     "offers": [
       {"store": "dns", "price": 9899, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=B550M%20PRO-VDH%20WIFI"},
       {"store": "citilink", "price": 10190, "in_stock": false, "url": "https://www.citilink.ru/search/?text=B550M%20PRO-VDH%20WIFI"},

@@ -45,9 +45,9 @@
   },
   {
     "brand": "Fractal Design",
-    "model": "Meshify 2 Compact Black TG",
+    "model": "Meshify 2 Compact Black",
     "mpn": "FD-C-MES2C-01",
-    "specs": {"supported_mb_form_factors": ["ATX", "mATX", "Mini-ITX"], "max_gpu_length_mm": 360, "max_cooler_height_mm": 169, "psu_form_factor": ["ATX"], "supported_radiators_mm": [120, 240, 280, 360], "psu_included": false},
+    "specs": {"supported_mb_form_factors": ["ATX", "mATX", "Mini-ITX"], "max_gpu_length_mm": 341, "max_cooler_height_mm": 169, "psu_form_factor": ["ATX"], "supported_radiators_mm": [120, 140, 240, 280, 360], "psu_included": false},
     "offers": [
       {"store": "dns", "price": 10999, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=FD-C-MES2C-01"},
       {"store": "citilink", "price": 11290, "in_stock": true, "url": "https://www.citilink.ru/search/?text=FD-C-MES2C-01"},
@@ -79,7 +79,7 @@
     "brand": "Cooler Master",
     "model": "MasterBox NR200P",
     "mpn": "MCB-NR200P-KGNN-S00",
-    "specs": {"supported_mb_form_factors": ["Mini-ITX"], "max_gpu_length_mm": 330, "max_cooler_height_mm": 155, "psu_form_factor": ["SFX", "SFX-L"], "supported_radiators_mm": [120, 240, 280], "psu_included": false},
+    "specs": {"supported_mb_form_factors": ["Mini-ITX"], "max_gpu_length_mm": 330, "max_cooler_height_mm": 153, "psu_form_factor": ["SFX", "SFX-L"], "supported_radiators_mm": [120, 240, 280], "psu_included": false},
     "offers": [
       {"store": "dns", "price": 9999, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=MCB-NR200P-KGNN-S00"},
       {"store": "citilink", "price": 10290, "in_stock": true, "url": "https://www.citilink.ru/search/?text=MCB-NR200P-KGNN-S00"},
