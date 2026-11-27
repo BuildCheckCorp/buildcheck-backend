@@ -67,6 +67,32 @@ _VARIANT_MARKERS = {
 
 OTHER_PRODUCT = "other"
 
+# A model code: letters and digits together, e.g. pf450, ak400, sn850x, 7800x3d.
+_MODEL_CODE = re.compile(r"(?=[a-z]*\d)(?=\d*[a-z])[a-z0-9]{4,}")
+_BOX_WORDS = {"box", "ret", "retail"}
+_OEM_WORDS = {"oem", "tray"}
+
+
+def variant_markers(text: str | None) -> set[str]:
+    """Variant words in a store title. "80 PLUS" (a PSU efficiency certificate) is not
+    the "Plus" of a model name and is ignored."""
+    tokens = normalize_text(text).split()
+    found = set()
+    for i, token in enumerate(tokens):
+        if token in _VARIANT_MARKERS and not (token == "plus" and i > 0 and tokens[i - 1] == "80"):
+            found.add(token)
+    return found
+
+
+def packaging(text: str | None) -> str | None:
+    """'box' / 'oem' when the text names the packaging of a processor, else None."""
+    tokens = set(normalize_text(text).split())
+    has_box, has_oem = bool(tokens & _BOX_WORDS), bool(tokens & _OEM_WORDS)
+    if has_box == has_oem:
+        return None
+    return "box" if has_box else "oem"
+
+
 # How stores start product titles -> catalogue category. Checked in order.
 _KIND_PREFIXES: list[tuple[tuple[str, ...], str]] = [
     (
@@ -178,6 +204,8 @@ class RawOffer:
     in_stock: bool = True
     seller: str | None = None
     condition_new: bool = True
+    # Where the offer came from inside its source ("строка 12" of an imported file).
+    source_ref: str | None = None
 
 
 @dataclass
@@ -207,16 +235,15 @@ class Normalizer:
         self._by_model: dict[str, int] | None = None
         self._by_mpn: dict[str, int] | None = None
         self._categories: dict[int, str] | None = None
+        self._packaging: dict[int, str | None] | None = None
 
     def find_component(
         self, mpn: str | None, brand: str | None, model: str | None, title: str = ""
     ) -> tuple[int, str] | None:
         """Return (component_id, matched_by) or None when the product is not in the catalogue."""
         normalized = normalize_mpn(mpn)
-        if normalized:
-            component_id = self.db.scalar(select(Component.id).where(Component.mpn_normalized == normalized))
-            if component_id:
-                return component_id, "mpn"
+        if normalized and normalized in self._mpn_index():
+            return self._mpn_index()[normalized], "mpn"
         # Store titles often contain the MPN in brackets or at the end.
         if title:
             known = self._mpn_index()
@@ -224,12 +251,13 @@ class Normalizer:
                 candidate = normalize_mpn(token)
                 if candidate in known:
                     return known[candidate], "mpn"
+        store_text = f"{brand or ''} {model or ''} {title}"
         index = self._model_index()
         for key in (model_key(brand, model), model_key(None, title)):
-            if key and key in index:
+            if key and key in index and self._same_packaging(index[key], store_text):
                 return index[key], "model"
         # Fallback: every token of a catalogue "brand model" occurs in the store title.
-        best = self._match_by_tokens(f"{brand or ''} {model or ''} {title}")
+        best = self._match_by_tokens(store_text)
         if best is not None:
             return best, "model"
         return None
@@ -248,14 +276,23 @@ class Normalizer:
         if kind == OTHER_PRODUCT:
             return None  # a ready-made PC "with Ryzen 7 9800X3D" is not that processor
         categories = self._category_index()
+        markers = variant_markers(text)
         matches: list[tuple[int, int]] = []
         for key, component_id in self._model_index().items():
             tokens = set(key.split())
-            if len(tokens) < 3 or not tokens <= title_tokens:
+            if not tokens <= title_tokens:
                 continue
+            if len(tokens) < 3:
+                # "DeepCool PF450", "DeepCool AK400": two words are enough only with a
+                # model code and when the title says it is a product of the same kind.
+                has_code = any(_MODEL_CODE.fullmatch(t) for t in tokens)
+                if len(tokens) < 2 or not has_code or kind is None:
+                    continue
             if kind is not None and categories.get(component_id) != kind:
                 continue
-            if (title_tokens & _VARIANT_MARKERS) - tokens:
+            if markers - tokens:
+                continue
+            if not self._same_packaging(component_id, text):
                 continue
             matches.append((len(tokens), component_id))
         if not matches:
@@ -264,6 +301,19 @@ class Normalizer:
         if len(matches) > 1 and matches[0][0] == matches[1][0] and matches[0][1] != matches[1][1]:
             return None
         return matches[0][1]
+
+    def _same_packaging(self, component_id: int, store_text: str) -> bool:
+        """A catalogue part sold "BOX" (with cooler, retail box) is a different item
+        from the same chip "OEM" (tray) and vice versa; unspecified matches either."""
+        wanted = self._packaging_index().get(component_id)
+        offered = packaging(store_text)
+        return wanted is None or offered is None or wanted == offered
+
+    def _packaging_index(self) -> dict[int, str | None]:
+        if self._packaging is None:
+            rows = self.db.execute(select(Component.id, Component.model)).all()
+            self._packaging = {r.id: packaging(r.model) for r in rows}
+        return self._packaging
 
     def _category_index(self) -> dict[int, str]:
         if self._categories is None:

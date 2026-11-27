@@ -19,12 +19,15 @@ from sqlalchemy.orm import Session
 
 from app.config import Settings, get_settings
 from app.models import Component, Offer, ParserError, ParserRun
-from parsers.http import Fetcher, FetchError
+from parsers.http import DEFAULT_RATE_LIMIT_PAUSE, Fetcher, FetchError
 from parsers.normalizer import NormalizationError, NormalizedOffer, Normalizer, RawOffer, SkipOffer
 
 log = logging.getLogger("parsers")
 
-BLOCK_STATUSES = {401, 403, 429, 451, 503}
+# 429 is not here: "too many requests" is a request to slow down, handled by RateLimited.
+BLOCK_STATUSES = {401, 403, 451, 503}
+# How many times one page is tried again (after a 429, or a search page that came back empty).
+MAX_RETRIES_PER_PAGE = 1
 BLOCK_MARKERS = (
     "captcha",
     "http 403",
@@ -41,6 +44,14 @@ BLOCK_MARKERS = (
 
 class ParserBlocked(Exception):
     """The store refused to serve the page (anti-bot page, captcha, 403...)."""
+
+
+class RateLimited(FetchError):
+    """HTTP 429: the store asks to send requests less often."""
+
+    def __init__(self, retry_after: float | None) -> None:
+        super().__init__("магазин просит реже отправлять запросы (HTTP 429)")
+        self.retry_after = retry_after
 
 
 class BaseParser(ABC):
@@ -107,6 +118,8 @@ class BaseParser(ABC):
     def fetch(self, url: str) -> str:
         """Download a page; raises FetchError or ParserBlocked."""
         result = self.fetcher.get(url, browser=self.needs_browser, wait_selector=self.wait_selector)
+        if result.status == 429:
+            raise RateLimited(result.retry_after)
         if self.looks_blocked(result.status, result.html):
             raise ParserBlocked(f"магазин не отдал страницу (HTTP {result.status}, защита от ботов)")
         if result.status >= 400:
@@ -157,6 +170,20 @@ class BaseParser(ABC):
         self._best: dict[int, tuple[bool, Decimal]] = {}
         pages_ok = 0
         blocked = False
+        retries: dict[str, int] = {}
+
+        def retry_later(url: str, front: bool) -> bool:
+            """Give a page one more chance (not counted against the page budget)."""
+            if retries.get(url, 0) >= MAX_RETRIES_PER_PAGE:
+                return False
+            retries[url] = retries.get(url, 0) + 1
+            visited.discard(url)
+            if front:
+                queue.insert(0, url)
+            else:
+                queue.append(url)
+            return True
+
         try:
             queue = list(self.start_urls())
             visited: set[str] = set()
@@ -168,6 +195,14 @@ class BaseParser(ABC):
                 visited.add(url)
                 try:
                     html = self.fetch(url)
+                except RateLimited as exc:
+                    # Honour the request: pause, keep a longer interval, try the page again once.
+                    if retry_later(url, front=True):
+                        waited = self.fetcher.slow_down(url, exc.retry_after or DEFAULT_RATE_LIMIT_PAUSE)
+                        log.info("%s: HTTP 429, paused %.0f s, slowing down", self.store, waited)
+                    else:
+                        self._error(run, str(exc), url)
+                    continue
                 except ParserBlocked as exc:
                     self._error(run, str(exc), url)
                     blocked = True
@@ -186,6 +221,11 @@ class BaseParser(ABC):
                 if not raw_offers:
                     if self.empty_page_is_error(url):
                         self._error(run, "на странице не найдено ни одного товара (изменилась вёрстка?)", url)
+                    else:
+                        # A search that shows nothing at all (not even unrelated items) is
+                        # usually a page served while the site is throttling: try it again
+                        # at the end of the run.
+                        retry_later(url, front=False)
                     continue
                 self._process(run, raw_offers)
                 follow = self.next_page_url(html, url)

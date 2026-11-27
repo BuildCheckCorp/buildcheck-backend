@@ -24,7 +24,7 @@ class ParserRunOut(BaseModel):
 
     id: int
     store: StoreCode
-    trigger: Literal["schedule", "manual"]
+    trigger: Literal["schedule", "manual", "import"]
     status: RunStatus
     created_at: datetime
     started_at: datetime | None

@@ -48,6 +48,18 @@ def search_url(text: str) -> str:
     return f"{BASE_URL}/search/?text={quote(text)}"
 
 
+_PACKAGING = re.compile(r"\b(box|oem|tray|ret|retail|wof)\b", re.IGNORECASE)
+
+
+def search_query(brand: str, model: str) -> str:
+    """Text to type into the store search: words that narrow the result the wrong
+    way (packaging, years and standards in brackets) are left out. The match
+    itself still checks the full model, packaging included."""
+    text = re.sub(r"\([^)]*\)", " ", f"{brand} {model}")
+    text = _PACKAGING.sub(" ", text)
+    return " ".join(text.split())
+
+
 class CitilinkParser(BaseParser):
     store = "citilink"
     title = "Ситилинк"
@@ -61,7 +73,7 @@ class CitilinkParser(BaseParser):
         Searching is far more precise than walking category listings, where the
         catalogue's models are scattered over dozens of pages.
         """
-        return [search_url(f"{c.brand} {c.model}") for c in self.stale_components()]
+        return [search_url(search_query(c.brand, c.model)) for c in self.stale_components()]
 
     def category_urls(self) -> list[str]:
         """Category listings (same card markup); useful for discovering new products."""

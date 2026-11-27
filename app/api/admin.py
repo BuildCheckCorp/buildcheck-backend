@@ -2,7 +2,8 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, Response, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Response, UploadFile, status
+from fastapi.concurrency import run_in_threadpool
 
 from app.api.deps import DbDep, require_admin
 from app.schemas.admin import (
@@ -19,6 +20,7 @@ from app.schemas.admin import (
 )
 from app.schemas.catalog import StoreCode
 from app.services.admin import AdminService
+from parsers.feed import MAX_FILE_BYTES, FeedImporter
 
 router = APIRouter(prefix="/admin", tags=["admin"], dependencies=[Depends(require_admin)])
 
@@ -40,6 +42,24 @@ def parser_status(admin: AdminDep) -> list[StoreStatus]:
 def run_parsers(data: RunRequestIn, admin: AdminDep) -> list[ParserRunOut]:
     """Queue a price update for one store or all stores; the parser worker executes it."""
     return [ParserRunOut.model_validate(r) for r in admin.request_runs(data.store)]
+
+
+@router.post("/prices/import", response_model=ParserRunDetail)
+async def import_prices(
+    db: DbDep,
+    store: Annotated[StoreCode, Form(description="Store the prices belong to")],
+    file: Annotated[UploadFile, File(description="Price list: YML feed or CSV with a header row")],
+) -> ParserRunDetail:
+    """Load prices of one store from a file (feed from the store, licensed provider, manual table).
+
+    Rows are matched with the catalogue like parser results; the outcome is a run
+    with trigger "import" in the journal, returned here with its problems.
+    """
+    content = await file.read(MAX_FILE_BYTES + 1)
+    if len(content) > MAX_FILE_BYTES:
+        raise HTTPException(status_code=413, detail=f"Файл больше {MAX_FILE_BYTES // (1024 * 1024)} МБ")
+    run = await run_in_threadpool(lambda: FeedImporter(db, store).import_file(content, file.filename or ""))
+    return ParserRunDetail.model_validate(AdminService(db).get_run(run.id))
 
 
 @router.get("/parsers/runs", response_model=ParserRunPage)

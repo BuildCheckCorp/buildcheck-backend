@@ -132,9 +132,19 @@ The pipeline, journal, scheduler and admin panel pick it up without other change
 **A component category or characteristic** — extend `app/schemas/specs.py`; the seed
 loader validates the catalogue against it.
 
+## Price import from files
+
+`parsers/feed.py` (`FeedImporter`) loads a store's prices from a CSV or YML file through
+the same normalize → save pipeline as the parsers; the run appears in the journal with
+trigger `import`. Used for stores that block automated clients (DNS, Ozon) when a price
+list is obtained legitimately. Admin API: `POST /api/admin/prices/import` (multipart:
+`store`, `file`, up to 10 MB). CLI: `python -m parsers.feed <store> <file>`. Format details
+are in the module docstring; an example is `seed/examples/price-import-example.csv`.
+
 ## Parser rules
 
 - at most one request per `PARSER_DELAY_SECONDS` to a site, robots.txt honoured by default;
+- HTTP 429 is honoured: pause (`Retry-After`, default 30 s), longer interval, one retry;
 - only price, availability, link and (Ozon) seller are stored — no descriptions, no images;
 - Ozon: only new, in-stock offers from sellers listed in `trusted_sellers`;
 - no captcha solving, no stealth patches, no proxies: a store that blocks the parser gets

@@ -227,6 +227,163 @@ def test_title_of_another_product_kind_is_not_matched(db, make_component) -> Non
     assert product_kind("Samsung 990 PRO 1TB") is None
 
 
+def test_citilink_search_query_leaves_out_narrowing_words() -> None:
+    from parsers.citilink.parser import search_query
+
+    assert search_query("AMD", "Ryzen 5 7600 BOX") == "AMD Ryzen 5 7600"
+    assert search_query("Intel", "Core i5-12400F OEM") == "Intel Core i5-12400F"
+    assert search_query("NZXT", "H5 Flow (2022) Black") == "NZXT H5 Flow Black"
+    assert search_query("Corsair", "RM850x (2024) ATX 3.1") == "Corsair RM850x ATX 3.1"
+    assert search_query("Samsung", "990 PRO 2TB") == "Samsung 990 PRO 2TB"
+
+
+def test_box_and_oem_processors_are_different_products(db, make_component) -> None:
+    """Seen live: 'Core i5-12400F BOX' got the price of the cheaper tray (OEM) version."""
+    from parsers.normalizer import Normalizer, packaging
+
+    box = make_component("cpu", brand="Intel", model="Core i5-12400F BOX", mpn="BX8071512400F")
+    plain = make_component("cpu", brand="AMD", model="Ryzen 5 7600X", mpn="100-100000593WOF")
+    normalizer = Normalizer(db)
+    oem_title = "Процессор Intel Core i5-12400F, LGA 1700, OEM [cm8071504650609 srl5z]"
+    box_title = "Процессор Intel Core i5-12400F, LGA 1700, BOX [bx8071512400f]"
+    assert packaging(oem_title) == "oem" and packaging(box_title) == "box"
+    assert packaging("Видеокарта MSI GeForce RTX 5070, OC, Ret") == "box"
+    assert packaging("Процессор без указания") is None
+    assert normalizer.find_component(None, None, None, oem_title) is None
+    assert normalizer.find_component(None, None, None, "Процессор Intel Core i5-12400F BOX") == (
+        box.id,
+        "model",
+    )
+    # a catalogue entry without packaging accepts either
+    assert normalizer.find_component(None, None, None, "Процессор AMD Ryzen 5 7600X, AM5, OEM") == (
+        plain.id,
+        "model",
+    )
+
+
+def test_two_word_models_match_with_a_model_code_and_known_kind(db, make_component) -> None:
+    """Seen live: 'DeepCool PF450' was never matched because two-word models were ignored."""
+    from parsers.normalizer import Normalizer
+
+    psu = make_component("psu", brand="DeepCool", model="PF450", mpn="R-PF450D-HA0B-EU")
+    normalizer = Normalizer(db)
+    title = "Блок питания DeepCool PF450, 450Вт, 80 PLUS WHITE, 120мм, черный, retail"
+    assert normalizer.find_component(None, None, None, title) == (psu.id, "model")
+    # "80 PLUS" is a certificate, not a "Plus" model variant
+    gold = make_component("psu", brand="Corsair", model="RM850x", mpn="CP-9020270-EU")
+    gold_title = "Блок питания Corsair RM850x, 850Вт, 80 PLUS GOLD, 135мм, черный, retail"
+    assert Normalizer(db).find_component(None, None, None, gold_title) == (gold.id, "model")
+    ssd_plus = "SSD накопитель Crucial P3 Plus CT1000P3PSSD8 1ТБ"
+    assert "plus" in __import__("parsers.normalizer", fromlist=["x"]).variant_markers(ssd_plus)
+    # not when the title does not say what the product is, nor for another kind of product
+    assert normalizer.find_component(None, None, None, "DeepCool PF450 450Вт") is None
+    assert normalizer.find_component(None, None, None, "Корпус DeepCool PF450 Mesh") is None
+    # nor for a different model code
+    assert normalizer.find_component(None, None, None, "Блок питания DeepCool PF450D, 450Вт") is None
+
+
+class _ThrottlingFetcher:
+    """Answers 429 to the first request of a page, then serves it; records pauses."""
+
+    def __init__(self, pages: dict[str, str], always_429: bool = False) -> None:
+        self.pages, self.always_429 = pages, always_429
+        self.requested: list[str] = []
+        self.pauses: list[float] = []
+
+    def get(self, url, browser=False, wait_selector=None):
+        first_time = url not in self.requested
+        self.requested.append(url)
+        if self.always_429 or first_time:
+            return FetchResult(url=url, status=429, html="<html>Too many requests</html>", retry_after=7)
+        return FetchResult(url=url, status=200, html=self.pages[url])
+
+    def slow_down(self, url, pause_seconds):
+        self.pauses.append(pause_seconds)
+        return pause_seconds
+
+    def close(self):
+        pass
+
+
+def test_http_429_is_honoured_with_a_pause_and_one_retry(db, make_component) -> None:
+    part = make_component("cpu", mpn="AAA-1", prices={})
+    fetcher = _ThrottlingFetcher({"https://shop.test/1": "AAA-1:100:y", "https://shop.test/2": "AAA-1:90:y"})
+    run = ListingParser(db, fetcher=fetcher).run()
+    assert fetcher.pauses == [7, 7]  # Retry-After from the response
+    assert fetcher.requested == [
+        "https://shop.test/1",
+        "https://shop.test/1",
+        "https://shop.test/2",
+        "https://shop.test/2",
+    ]
+    assert run.status == "success" and run.errors_count == 0
+    assert offers_price(db, part.id) == Decimal("90.00")
+
+    stubborn = _ThrottlingFetcher({}, always_429=True)
+    run = ListingParser(db, fetcher=stubborn).run()
+    assert len(stubborn.requested) == 4 and len(stubborn.pauses) == 2  # one retry per page, no more
+    assert run.status == "failed"
+    assert all(
+        "HTTP 429" in m for m in db.scalars(select(ParserError.message).where(ParserError.run_id == run.id))
+    )
+
+
+def test_429_is_not_treated_as_an_anti_bot_block(db) -> None:
+    from parsers.citilink.parser import CitilinkParser
+
+    parser = CitilinkParser(db, fetcher=_ThrottlingFetcher({}, always_429=True))
+    from parsers.base import RateLimited
+
+    with pytest.raises(RateLimited) as caught:
+        parser.fetch("https://www.citilink.ru/search/?text=x")
+    assert caught.value.retry_after == 7
+
+
+def offers_price(db, component_id: int) -> Decimal:
+    db.expire_all()
+    return db.scalar(select(Offer.price).where(Offer.component_id == component_id))
+
+
+def test_fetcher_slow_down_raises_the_interval() -> None:
+    from parsers.http import MAX_DELAY_SECONDS, Fetcher
+
+    sleeps: list[float] = []
+    fetcher = Fetcher(Settings(parser_delay_seconds=3, parser_use_browser=False), sleep=sleeps.append)
+    assert fetcher.delay_for("shop.test") == 3
+    assert fetcher.slow_down("https://shop.test/x", 500) == 120  # pause is capped
+    assert fetcher.delay_for("shop.test") == 6
+    for _ in range(5):
+        fetcher.slow_down("https://shop.test/x", 1)
+    assert fetcher.delay_for("shop.test") == MAX_DELAY_SECONDS
+    assert fetcher.delay_for("other.test") == 3
+
+
+def test_empty_search_page_is_tried_again_once(db, make_component) -> None:
+    from parsers.citilink.parser import CitilinkParser
+
+    part = make_component("cpu", brand="AMD", model="Ryzen 5 7600X", mpn="100-100000593WOF", prices={})
+    card = (
+        '<div data-meta-name="SnippetProductVerticalLayout"><a href="/product/x-1/" '
+        'title="Процессор AMD Ryzen 5 7600X, AM5, OEM [100-000000593]"></a>'
+        '<div data-meta-name="Snippet__price">16 990 ₽</div><button>В корзину</button></div>'
+    )
+    calls: list[str] = []
+
+    class FlakyFetcher:
+        def get(self, url, browser=False, wait_selector=None):
+            calls.append(url)
+            body = card if len(calls) > 1 else ""  # throttled page first, real one on retry
+            return FetchResult(url=url, status=200, html=f"<html><body>{body}{'x' * 30_000}</body></html>")
+
+        def close(self):
+            pass
+
+    run = CitilinkParser(db, fetcher=FlakyFetcher()).run()
+    assert len(calls) == 2 and calls[0] == calls[1]
+    assert run.status == "success" and run.items_processed == 1
+    assert offers_price(db, part.id) == Decimal("16990.00")
+
+
 def test_empty_search_result_is_not_an_error(db, make_component) -> None:
     from parsers.citilink.parser import CitilinkParser
 

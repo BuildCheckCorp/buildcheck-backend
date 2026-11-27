@@ -13,7 +13,8 @@ from app.db import Base
 # partial - finished, some items failed
 # failed  - nothing could be processed (blocked, network down, crashed)
 RUN_STATUSES = ("queued", "running", "success", "partial", "failed")
-RUN_TRIGGERS = ("schedule", "manual")
+# import - prices loaded by the administrator from a file (parsers/feed.py)
+RUN_TRIGGERS = ("schedule", "manual", "import")
 
 
 class ParserRun(Base):

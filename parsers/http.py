@@ -20,6 +20,20 @@ DEFAULT_USER_AGENT = (
 )
 
 
+MAX_DELAY_SECONDS = 30.0
+MAX_PAUSE_SECONDS = 120.0
+DEFAULT_RATE_LIMIT_PAUSE = 30.0
+
+
+def parse_retry_after(value: str | None) -> float | None:
+    """Retry-After in seconds (only the delta-seconds form is used; dates are rare)."""
+    try:
+        seconds = float((value or "").strip())
+    except ValueError:
+        return None
+    return seconds if seconds >= 0 else None
+
+
 class FetchError(Exception):
     """The page could not be retrieved (network error, timeout, robots.txt)."""
 
@@ -33,6 +47,8 @@ class FetchResult:
     url: str
     status: int
     html: str
+    # Seconds from a Retry-After header, when the site sent one.
+    retry_after: float | None = None
 
 
 class Fetcher:
@@ -50,6 +66,8 @@ class Fetcher:
         self.user_agent = self.settings.parser_user_agent or DEFAULT_USER_AGENT
         self._sleep = sleep
         self._last_request: dict[str, float] = {}
+        # Interval raised after the site answered 429 (see slow_down()).
+        self._extra_delay: dict[str, float] = {}
         self._robots: dict[str, RobotFileParser | None] = {}
         self._session = requests.Session()
         self._session.headers.update({"User-Agent": self.user_agent, "Accept-Language": "ru-RU,ru;q=0.9"})
@@ -59,8 +77,25 @@ class Fetcher:
 
     # ---- politeness ----
 
+    def slow_down(self, url: str, pause_seconds: float) -> float:
+        """The site asked us to slow down (HTTP 429): wait, then keep a longer interval.
+
+        The per-host interval doubles each time, up to MAX_DELAY_SECONDS, and
+        stays raised for the rest of the run. Returns the seconds actually waited.
+        """
+        host = urlsplit(url).netloc
+        current = self._extra_delay.get(host, float(self.settings.parser_delay_seconds))
+        self._extra_delay[host] = min(MAX_DELAY_SECONDS, current * 2)
+        pause = max(1.0, min(MAX_PAUSE_SECONDS, pause_seconds))
+        self._sleep(pause)
+        self._last_request[host] = time.monotonic()
+        return pause
+
+    def delay_for(self, host: str) -> float:
+        return self._extra_delay.get(host, float(self.settings.parser_delay_seconds))
+
     def _throttle(self, host: str) -> None:
-        delay = float(self.settings.parser_delay_seconds)
+        delay = self.delay_for(host)
         last = self._last_request.get(host)
         if last is not None:
             wait = delay - (time.monotonic() - last)
@@ -116,7 +151,12 @@ class Fetcher:
         if "charset" not in response.headers.get("content-type", "").lower():
             # requests assumes ISO-8859-1 for text/html without a charset, which garbles Cyrillic
             response.encoding = response.apparent_encoding or "utf-8"
-        return FetchResult(url=response.url, status=response.status_code, html=response.text)
+        return FetchResult(
+            url=response.url,
+            status=response.status_code,
+            html=response.text,
+            retry_after=parse_retry_after(response.headers.get("retry-after")),
+        )
 
     def _get_with_browser(self, url: str, wait_selector: str | None = None) -> FetchResult:
         try:
@@ -125,10 +165,18 @@ class Fetcher:
             try:
                 timeout_ms = int(self.settings.parser_timeout_seconds * 1000)
                 response = page.goto(url, wait_until="domcontentloaded", timeout=timeout_ms)
+                status = response.status if response else 0
+                if status == 429:
+                    # Do not wait for content that the site has refused to give.
+                    headers = response.headers if response else {}
+                    return FetchResult(
+                        url=page.url,
+                        status=status,
+                        html=page.content(),
+                        retry_after=parse_retry_after(headers.get("retry-after")),
+                    )
                 self._let_page_render(page, wait_selector)
-                return FetchResult(
-                    url=page.url, status=response.status if response else 0, html=page.content()
-                )
+                return FetchResult(url=page.url, status=status, html=page.content())
             finally:
                 page.close()
         except FetchError:
