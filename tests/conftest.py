@@ -92,6 +92,7 @@ def make_component(db: Session) -> Callable[..., Component]:
         mpn: str | None = None,
         prices: dict[str, float | tuple[float, bool]] | None = None,
         seller: str | None = "OZON",
+        demo: bool = False,
         **spec_overrides: Any,
     ) -> Component:
         n = next(_counter)
@@ -104,7 +105,7 @@ def make_component(db: Session) -> Callable[..., Component]:
             mpn=mpn,
             mpn_normalized=normalize_mpn(mpn),
             specs=specs,
-            is_demo=True,
+            is_demo=demo,
         )
         for store, value in (
             prices if prices is not None else {"dns": 10000, "citilink": 10500, "ozon": 9900}
@@ -117,7 +118,7 @@ def make_component(db: Session) -> Callable[..., Component]:
                     in_stock=in_stock,
                     url=f"https://example.test/{store}/{mpn}",
                     seller=seller if store == "ozon" else None,
-                    is_demo=True,
+                    is_demo=demo,
                 )
             )
         db.add(component)

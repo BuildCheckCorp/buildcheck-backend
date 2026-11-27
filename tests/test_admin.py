@@ -88,8 +88,8 @@ def test_run_journal_with_errors(client, admin_headers, db) -> None:
 
 
 def test_store_status(client, admin_headers, make_component, db) -> None:
-    make_component("cpu", prices={"dns": 100, "citilink": 110})
-    make_component("gpu", prices={"dns": 200})
+    make_component("cpu", prices={"dns": 100, "citilink": 110}, demo=True)
+    make_component("gpu", prices={"dns": 200}, demo=True)
     db.add(ParserRun(store="dns", status="partial", items_processed=5, errors_count=1))
     db.add(ParserRun(store="dns", status="queued", trigger="manual"))
     db.commit()

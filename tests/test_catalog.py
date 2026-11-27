@@ -133,3 +133,13 @@ def test_untrusted_ozon_seller_is_hidden(client, make_component) -> None:
     assert [o["store"] for o in body["offers"]] == ["dns"]
     assert body["min_price"] == 9000
     assert ids(client.get("/api/components", params={"price_max": 6000})) == []
+
+
+def test_demo_prices_are_hidden(client, make_component, db) -> None:
+    part = make_component("ram", prices={"dns": 9000, "citilink": 5000})
+    next(o for o in part.offers if o.store == "citilink").is_demo = True  # a seed placeholder
+    db.commit()
+    body = client.get(f"/api/components/{part.id}").json()
+    assert [o["store"] for o in body["offers"]] == ["dns"]
+    assert body["min_price"] == 9000 and body["min_price_store"] == "dns"
+    assert ids(client.get("/api/components", params={"price_max": 6000})) == []

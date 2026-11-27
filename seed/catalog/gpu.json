@@ -7,7 +7,7 @@
     "offers": [
       {"store": "dns", "price": 31999, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=GV-N4060WF2OC-8GD"},
       {"store": "citilink", "price": 32790, "in_stock": true, "url": "https://www.citilink.ru/search/?text=GV-N4060WF2OC-8GD"},
-      {"store": "ozon", "price": 30990, "in_stock": true, "url": "https://www.ozon.ru/search/?text=GV-N4060WF2OC-8GD", "seller": "GIGABYTE Official Store"}
+      {"store": "ozon", "price": 30990, "in_stock": true, "url": "https://www.ozon.ru/search/?text=GV-N4060WF2OC-8GD", "seller": "Gigabyte Official Store"}
     ]
   },
   {
@@ -73,7 +73,7 @@
     "offers": [
       {"store": "dns", "price": 219999, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=GV-N4090GAMING%20OC-24GD"},
       {"store": "citilink", "price": 225990, "in_stock": true, "url": "https://www.citilink.ru/search/?text=GV-N4090GAMING%20OC-24GD"},
-      {"store": "ozon", "price": 214990, "in_stock": true, "url": "https://www.ozon.ru/search/?text=GV-N4090GAMING%20OC-24GD", "seller": "GIGABYTE Official Store"}
+      {"store": "ozon", "price": 214990, "in_stock": true, "url": "https://www.ozon.ru/search/?text=GV-N4090GAMING%20OC-24GD", "seller": "Gigabyte Official Store"}
     ]
   },
   {

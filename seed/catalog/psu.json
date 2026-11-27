@@ -62,7 +62,7 @@
     "offers": [
       {"store": "dns", "price": 13999, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=CP-9020270-EU"},
       {"store": "citilink", "price": 14390, "in_stock": true, "url": "https://www.citilink.ru/search/?text=CP-9020270-EU"},
-      {"store": "ozon", "price": 13590, "in_stock": true, "url": "https://www.ozon.ru/search/?text=CP-9020270-EU", "seller": "Corsair Official Store"}
+      {"store": "ozon", "price": 13590, "in_stock": true, "url": "https://www.ozon.ru/search/?text=CP-9020270-EU", "seller": "OZON"}
     ]
   },
   {
@@ -73,7 +73,7 @@
     "offers": [
       {"store": "dns", "price": 17999, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=CP-9020271-EU"},
       {"store": "citilink", "price": 18490, "in_stock": true, "url": "https://www.citilink.ru/search/?text=CP-9020271-EU"},
-      {"store": "ozon", "price": 17490, "in_stock": true, "url": "https://www.ozon.ru/search/?text=CP-9020271-EU", "seller": "Corsair Official Store"}
+      {"store": "ozon", "price": 17490, "in_stock": true, "url": "https://www.ozon.ru/search/?text=CP-9020271-EU", "seller": "OZON"}
     ]
   },
   {

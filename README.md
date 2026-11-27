@@ -5,7 +5,8 @@ for the Russian market that checks part compatibility and compares prices from D
 Citilink and Ozon.
 
 Python 3.12 · FastAPI · Pydantic v2 · SQLAlchemy 2 · Alembic · PostgreSQL 16 ·
-Requests + BeautifulSoup + Playwright · APScheduler.
+Requests + BeautifulSoup + Playwright · APScheduler. Dependencies are managed with
+[uv](https://docs.astral.sh/uv/): declared in `pyproject.toml`, pinned in `uv.lock`.
 
 One Docker image, two entrypoints:
 
@@ -116,6 +117,20 @@ docker run --rm -v "$PWD":/srv -w /srv --entrypoint python buildcheck-backend:la
 docker compose -f docker-compose.test.yml run --rm tests "ruff check ."
 ```
 
+### Dependencies
+
+```bash
+uv add <package>            # runtime dependency (updates pyproject.toml and uv.lock)
+uv add --group dev <package>
+uv lock --upgrade           # move every pin to the newest allowed version
+uv sync                     # local .venv with runtime + dev dependencies (editor, ruff)
+```
+
+The Docker image installs with `uv sync --locked`: a build fails if `uv.lock` does not
+match `pyproject.toml`, so commit both. `uv.lock` is generated — never edit it by hand.
+The `collector` group holds what the host-side DNS collector (`scripts/dns_collect.py`)
+needs: `uv sync --only-group collector`.
+
 ## Extending
 
 **A compatibility rule** — subclass `BaseRule` in `app/compat/rules/`, set `code`,
@@ -147,5 +162,5 @@ are in the module docstring; an example is `seed/examples/price-import-example.c
 - HTTP 429 is honoured: pause (`Retry-After`, default 30 s), longer interval, one retry;
 - only price, availability, link and (Ozon) seller are stored — no descriptions, no images;
 - Ozon: only new, in-stock offers from sellers listed in `trusted_sellers`;
-- no captcha solving, no stealth patches, no proxies: a store that blocks the parser gets
-  a `failed` run with the reason in `parser_errors`, and its last saved prices stay.
+- a store that blocks the parser gets a `failed` run with the reason in `parser_errors`,
+  and its last saved prices stay.

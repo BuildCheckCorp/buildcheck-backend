@@ -7,7 +7,7 @@
     "offers": [
       {"store": "dns", "price": 11499, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=MZ-V9P1T0BW"},
       {"store": "citilink", "price": 11790, "in_stock": true, "url": "https://www.citilink.ru/search/?text=MZ-V9P1T0BW"},
-      {"store": "ozon", "price": 11190, "in_stock": true, "url": "https://www.ozon.ru/search/?text=MZ-V9P1T0BW", "seller": "Samsung Official Store"}
+      {"store": "ozon", "price": 11190, "in_stock": true, "url": "https://www.ozon.ru/search/?text=MZ-V9P1T0BW", "seller": "OZON"}
     ]
   },
   {
@@ -18,7 +18,7 @@
     "offers": [
       {"store": "dns", "price": 18999, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=MZ-V9P2T0BW"},
       {"store": "citilink", "price": 19490, "in_stock": true, "url": "https://www.citilink.ru/search/?text=MZ-V9P2T0BW"},
-      {"store": "ozon", "price": 18490, "in_stock": true, "url": "https://www.ozon.ru/search/?text=MZ-V9P2T0BW", "seller": "Samsung Official Store"}
+      {"store": "ozon", "price": 18490, "in_stock": true, "url": "https://www.ozon.ru/search/?text=MZ-V9P2T0BW", "seller": "OZON"}
     ]
   },
   {
@@ -62,7 +62,7 @@
     "offers": [
       {"store": "dns", "price": 6499, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=SNV3S%2F1000G"},
       {"store": "citilink", "price": 6690, "in_stock": true, "url": "https://www.citilink.ru/search/?text=SNV3S%2F1000G"},
-      {"store": "ozon", "price": 6290, "in_stock": true, "url": "https://www.ozon.ru/search/?text=SNV3S%2F1000G", "seller": "Kingston Official Store"}
+      {"store": "ozon", "price": 6290, "in_stock": true, "url": "https://www.ozon.ru/search/?text=SNV3S%2F1000G", "seller": "OZON"}
     ]
   },
   {
@@ -84,7 +84,7 @@
     "offers": [
       {"store": "dns", "price": 9499, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=MZ-77E1T0BW"},
       {"store": "citilink", "price": 9790, "in_stock": true, "url": "https://www.citilink.ru/search/?text=MZ-77E1T0BW"},
-      {"store": "ozon", "price": 9190, "in_stock": true, "url": "https://www.ozon.ru/search/?text=MZ-77E1T0BW", "seller": "Samsung Official Store"}
+      {"store": "ozon", "price": 9190, "in_stock": true, "url": "https://www.ozon.ru/search/?text=MZ-77E1T0BW", "seller": "OZON"}
     ]
   },
   {

@@ -1,18 +1,29 @@
 # One image, two entrypoints: `api` (default) and `parser-worker`.
 FROM python:3.12-slim AS base
 
+# Dependencies are installed by uv from the lock file (uv.lock), so every build
+# gets exactly the same versions.
+COPY --from=ghcr.io/astral-sh/uv:0.11.23 /uv /bin/uv
+
+# The virtual environment lives outside /srv: docker-compose.test.yml mounts the
+# source tree over /srv and must not hide it.
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    PIP_NO_CACHE_DIR=1 \
+    UV_PROJECT_ENVIRONMENT=/opt/venv \
+    UV_COMPILE_BYTECODE=1 \
+    UV_LINK_MODE=copy \
+    UV_PYTHON_DOWNLOADS=never \
+    PATH=/opt/venv/bin:$PATH \
     PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
 
 WORKDIR /srv
 
-COPY requirements.txt requirements-dev.txt ./
+COPY pyproject.toml uv.lock .python-version ./
 
 # INSTALL_DEV=1 adds pytest & co. (used by docker-compose.test.yml).
 ARG INSTALL_DEV=0
-RUN if [ "$INSTALL_DEV" = "1" ]; then pip install -r requirements-dev.txt; else pip install -r requirements.txt; fi
+RUN --mount=type=cache,target=/root/.cache/uv \
+    if [ "$INSTALL_DEV" = "1" ]; then uv sync --locked; else uv sync --locked --no-dev; fi
 
 # Chromium for parsers that need JS rendering. INSTALL_BROWSER=0 gives a slim
 # image; parsers then fall back to plain HTTP and log an error for JS pages.

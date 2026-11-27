@@ -57,8 +57,7 @@ class Fetcher:
     - at most one request per `parser_delay_seconds` to the same host;
     - consults robots.txt when `parser_respect_robots` is on;
     - `browser=True` renders the page in headless Chromium (for JS-driven sites);
-    - never retries around blocks, solves captchas or rotates proxies: a block is
-      returned to the parser as-is and ends up in the error journal.
+    - a block is returned to the parser as-is and ends up in the error journal.
     """
 
     def __init__(self, settings: Settings | None = None, sleep: Any = time.sleep) -> None:

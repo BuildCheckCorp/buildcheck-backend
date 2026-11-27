@@ -1,0 +1,93 @@
+"""DNS catalogue page -> product cards. Pure HTML parsing: no database, no network.
+
+Kept free of SQLAlchemy and app settings so that the host-side collector
+(scripts/dns_collect.py) can use it with only beautifulsoup4 and lxml installed.
+
+Markup checked against a real page on 2026-11-27 (processor category):
+  div.catalog-product[data-code][data-avail-status]
+    a.catalog-product__name           - link; text is the title, then
+      span.catalog-product__short-specs  "[AM4, 8-ядерный, ...]"
+    .product-buy__price               - "14 999 ₽" (may contain .product-buy__prev, the old price)
+    .order-avail-wrap                 - "В наличии в 19 магазинах" / "При заказе 30 ноября"
+DNS does not print the manufacturer part number in listings, so products are
+matched by brand + model taken from the title.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from urllib.parse import urljoin
+
+from bs4 import BeautifulSoup, Tag
+
+BASE_URL = "https://www.dns-shop.ru"
+
+CATEGORY_PATHS = [
+    "/catalog/17a899cd16404e77/processory/",
+    "/catalog/17a89a0416404e77/materinskie-platy/",
+    "/catalog/17a89a3916404e77/operativnaya-pamyat-dimm/",
+    "/catalog/17a89aab16404e77/videokarty/",
+    "/catalog/17a89c2216404e77/bloki-pitaniya/",
+    "/catalog/17a89c5616404e77/korpusa/",
+    "/catalog/17a9cc2d16404e77/kulery-dlya-processorov/",
+    "/catalog/8a9ddfba20724e77/ssd-nakopiteli/",
+]
+
+CARD_SELECTOR = "div.catalog-product"
+
+_SPECS_IN_BRACKETS = re.compile(r"\s*\[[^\[\]]*\]\s*$")
+_UNAVAILABLE = ("нет в наличии", "товара нет", "снят с продажи", "ожидается")
+_PAGE_PARAM = re.compile(r"[?&]page=(\d+)")
+
+
+@dataclass
+class DnsCard:
+    url: str
+    title: str
+    price: str | None
+    in_stock: bool
+    code: str | None = None
+
+
+def clean_title(title: str) -> str:
+    """Drop the trailing '[spec, spec, ...]' block DNS appends to product names."""
+    return _SPECS_IN_BRACKETS.sub("", " ".join(title.split()))
+
+
+def parse_cards(html: str) -> list[DnsCard]:
+    soup = BeautifulSoup(html, "lxml")
+    return [card for node in soup.select(CARD_SELECTOR) if (card := _parse_card(node))]
+
+
+def _parse_card(node: Tag) -> DnsCard | None:
+    link = node.select_one("a.catalog-product__name")
+    if not link or not link.get("href"):
+        return None
+    for specs in link.select(".catalog-product__short-specs"):
+        specs.extract()
+    price_text = None
+    price_node = node.select_one(".product-buy__price")
+    if price_node:
+        for old in price_node.select(".product-buy__prev"):
+            old.extract()
+        price_text = price_node.get_text(" ", strip=True) or None
+    availability = (node.select_one(".order-avail-wrap") or node).get_text(" ", strip=True).lower()
+    in_stock = price_text is not None and not any(marker in availability for marker in _UNAVAILABLE)
+    return DnsCard(
+        url=urljoin(BASE_URL, link["href"]),
+        title=clean_title(link.get_text(" ", strip=True)),
+        price=price_text,
+        in_stock=in_stock,
+        code=node.get("data-code") or None,
+    )
+
+
+def page_url(url: str, number: int) -> str:
+    """Listing page N. robots.txt of DNS allows only the `page` query parameter (`/*?page=`)."""
+    base = url.split("?")[0]
+    return base if number <= 1 else f"{base}?page={number}"
+
+
+def page_number(url: str) -> int:
+    return int(m.group(1)) if (m := _PAGE_PARAM.search(url)) else 1

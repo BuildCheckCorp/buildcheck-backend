@@ -6,3 +6,9 @@ __pycache__
 .ruff_cache
 .venv
 venv
+# host-side DNS collector: its own Chromium, browser profile and collected price lists
+.browsers
+.dns-profile
+.obscura
+.obscura-storage
+collected

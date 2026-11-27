@@ -87,7 +87,7 @@ def test_pricing_table_and_totals(client, make_component) -> None:
     assert body["min_total"] == 19000 + 14000 + 6000
     assert body["min_total_complete"] is True and body["unavailable_component_ids"] == []
     assert body["best_single_store"] == "citilink"
-    assert body["has_demo_prices"] is True
+    assert body["has_demo_prices"] is False  # demo prices are never shown
 
 
 def test_pricing_with_unavailable_part(client, make_component) -> None:

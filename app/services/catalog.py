@@ -99,12 +99,12 @@ class CatalogService:
         return {c.id: c for c in rows}
 
     def _min_price_subquery(self):
-        """Lowest visible in-stock price per component."""
+        """Lowest visible in-stock price per component (real prices only)."""
         trusted = select(TrustedSeller.name_normalized)
         visible = or_(Offer.store != "ozon", func.lower(func.btrim(Offer.seller)).in_(trusted))
         return (
             select(Offer.component_id, func.min(Offer.price).label("min_price"))
-            .where(Offer.in_stock.is_(True), visible)
+            .where(Offer.in_stock.is_(True), Offer.is_demo.is_(False), visible)
             .group_by(Offer.component_id)
             .subquery()
         )

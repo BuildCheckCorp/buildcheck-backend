@@ -222,10 +222,10 @@ def test_citilink_pagination(db) -> None:
 def test_citilink_searches_stale_components_first(db, make_component) -> None:
     from datetime import UTC, datetime, timedelta
 
-    fresh = make_component("cpu", brand="AMD", model="Ryzen 5 7600X", prices={"citilink": 100})
-    demo = make_component("cpu", brand="Intel", model="Core i5-12400F", prices={"citilink": 100})
-    none = make_component("gpu", brand="MSI", model="RTX 4060", prices={"dns": 100})
-    old = make_component("ram", brand="Kingston", model="Fury Beast", prices={"citilink": 100})
+    fresh = make_component("cpu", brand="AMD", model="Ryzen 5 7600X", prices={"citilink": 100}, demo=True)
+    demo = make_component("cpu", brand="Intel", model="Core i5-12400F", prices={"citilink": 100}, demo=True)
+    none = make_component("gpu", brand="MSI", model="RTX 4060", prices={"dns": 100}, demo=True)
+    old = make_component("ram", brand="Kingston", model="Fury Beast", prices={"citilink": 100}, demo=True)
     now = datetime.now(UTC)
     for component, age in ((fresh, 0), (old, 5)):
         offer = component.offers[0]
@@ -298,7 +298,7 @@ def test_dns_run_partial_with_journal(db, make_component) -> None:
     x3d = make_component("cpu", brand="AMD", model="Ryzen 7 9800X3D", mpn="100-100001084WOF", prices={})
     gone = make_component("cpu", brand="Intel", model="Core i5-12400F", mpn="CM8071504555318", prices={})
     broken = make_component(
-        "cpu", brand="AMD", model="Ryzen 5 5600", mpn="100-100000927BOX", prices={"dns": 12000}
+        "cpu", brand="AMD", model="Ryzen 5 5600", mpn="100-100000927BOX", prices={"dns": 12000}, demo=True
     )
     parser = DnsParser(db, fetcher=FakeFetcher(default=page(fixture("dns/catalog_processory.html"))))
     parser.pages_per_category = 1
@@ -325,7 +325,7 @@ def test_blocked_store_fails_cleanly_and_keeps_prices(
     db, make_component, parser_cls, blocked_page, status
 ) -> None:
     """Real anti-bot responses: the run is 'failed', the error is journaled, old prices stay."""
-    cpu = make_component("cpu", prices={parser_cls.store: 20000})
+    cpu = make_component("cpu", prices={parser_cls.store: 20000}, demo=True)
     fetcher = FakeFetcher(default=page(fixture(blocked_page), status=status))
     run = parser_cls(db, fetcher=fetcher).run()
 

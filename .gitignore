@@ -6,6 +6,12 @@ __pycache__/
 htmlcov/
 .venv/
 venv/
+# DNS collector (scripts/dns_collect.py): browser profile and collected price lists
+.dns-profile/
+.browsers/
+.obscura/
+.obscura-storage/
+collected/
 .env
 *.egg-info/
 .idea/

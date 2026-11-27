@@ -20,9 +20,8 @@ The seller is taken from the item's `seller`/`sellerName` field or from a label
 starting with "Продавец". Items without a recognisable seller are skipped,
 because the trusted-seller rule could not be verified for them.
 
-The site answers 403 with an anti-bot page to automated clients; the parser
-does not try to get around it - the run is recorded as failed and the last
-saved prices stay in place.
+The site answers 403 with an anti-bot page to automated clients; when that
+happens the run is recorded as failed and the last saved prices stay in place.
 """
 
 from __future__ import annotations

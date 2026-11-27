@@ -7,7 +7,7 @@
     "offers": [
       {"store": "dns", "price": 3999, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=CMK16GX4M2B3200C16"},
       {"store": "citilink", "price": 4090, "in_stock": true, "url": "https://www.citilink.ru/search/?text=CMK16GX4M2B3200C16"},
-      {"store": "ozon", "price": 3850, "in_stock": true, "url": "https://www.ozon.ru/search/?text=CMK16GX4M2B3200C16", "seller": "Corsair Official Store"}
+      {"store": "ozon", "price": 3850, "in_stock": true, "url": "https://www.ozon.ru/search/?text=CMK16GX4M2B3200C16", "seller": "OZON"}
     ]
   },
   {
@@ -40,7 +40,7 @@
     "offers": [
       {"store": "dns", "price": 3799, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=KF432C16BB1%2F16"},
       {"store": "citilink", "price": 3890, "in_stock": true, "url": "https://www.citilink.ru/search/?text=KF432C16BB1%2F16"},
-      {"store": "ozon", "price": 3650, "in_stock": true, "url": "https://www.ozon.ru/search/?text=KF432C16BB1%2F16", "seller": "Kingston Official Store"}
+      {"store": "ozon", "price": 3650, "in_stock": true, "url": "https://www.ozon.ru/search/?text=KF432C16BB1%2F16", "seller": "OZON"}
     ]
   },
   {
@@ -51,7 +51,7 @@
     "offers": [
       {"store": "dns", "price": 8999, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=KF556C40BBK2-32"},
       {"store": "citilink", "price": 9190, "in_stock": true, "url": "https://www.citilink.ru/search/?text=KF556C40BBK2-32"},
-      {"store": "ozon", "price": 8690, "in_stock": true, "url": "https://www.ozon.ru/search/?text=KF556C40BBK2-32", "seller": "Kingston Official Store"}
+      {"store": "ozon", "price": 8690, "in_stock": true, "url": "https://www.ozon.ru/search/?text=KF556C40BBK2-32", "seller": "OZON"}
     ]
   },
   {
@@ -62,7 +62,7 @@
     "offers": [
       {"store": "dns", "price": 10499, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=CMK32GX5M2B6000C30"},
       {"store": "citilink", "price": 10790, "in_stock": true, "url": "https://www.citilink.ru/search/?text=CMK32GX5M2B6000C30"},
-      {"store": "ozon", "price": 10190, "in_stock": true, "url": "https://www.ozon.ru/search/?text=CMK32GX5M2B6000C30", "seller": "Corsair Official Store"}
+      {"store": "ozon", "price": 10190, "in_stock": true, "url": "https://www.ozon.ru/search/?text=CMK32GX5M2B6000C30", "seller": "OZON"}
     ]
   },
   {
@@ -95,7 +95,7 @@
     "offers": [
       {"store": "dns", "price": 19999, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=CMK64GX5M2B6000C30"},
       {"store": "citilink", "price": 20590, "in_stock": true, "url": "https://www.citilink.ru/search/?text=CMK64GX5M2B6000C30"},
-      {"store": "ozon", "price": 19490, "in_stock": true, "url": "https://www.ozon.ru/search/?text=CMK64GX5M2B6000C30", "seller": "Corsair Official Store"}
+      {"store": "ozon", "price": 19490, "in_stock": true, "url": "https://www.ozon.ru/search/?text=CMK64GX5M2B6000C30", "seller": "OZON"}
     ]
   },
   {
