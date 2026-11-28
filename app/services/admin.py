@@ -14,7 +14,7 @@ from app.schemas.admin import ParserRunOut, RuleOut, StoreStatus
 RULE_CLASSES = {rule.code: rule for rule in ALL_RULES}
 ACTIVE_STATUSES = ("queued", "running")
 # Keep in sync with parsers.scheduler.STALE_AFTER.
-STALE_AFTER = timedelta(hours=2)
+STALE_AFTER = timedelta(hours=6)
 
 
 class AdminService:

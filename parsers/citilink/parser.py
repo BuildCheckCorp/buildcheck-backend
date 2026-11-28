@@ -63,7 +63,7 @@ class CitilinkParser(BaseParser):
         Searching is far more precise than walking category listings, where the
         catalogue's models are scattered over dozens of pages.
         """
-        return [search_url(search_query(c.brand, c.model)) for c in self.stale_components()]
+        return self.search_urls(lambda c: search_url(search_query(c.brand, c.model)))
 
     def category_urls(self) -> list[str]:
         """Category listings (same card markup); useful for discovering new products."""

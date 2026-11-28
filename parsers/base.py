@@ -10,15 +10,17 @@ from __future__ import annotations
 
 import logging
 from abc import ABC, abstractmethod
-from datetime import UTC, datetime
+from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import ClassVar
 
-from sqlalchemy import select
+from sqlalchemy import case, select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
 from app.config import Settings, get_settings
-from app.models import Component, Offer, ParserError, ParserRun
+from app.models import Component, Offer, ParserError, ParserRun, StoreSearch
 from parsers.http import DEFAULT_RATE_LIMIT_PAUSE, Fetcher, FetchError, FetchResult
 from parsers.normalizer import NormalizationError, NormalizedOffer, Normalizer, RawOffer, SkipOffer
 from parsers.snapshots import SnapshotKind, SnapshotStore
@@ -44,6 +46,8 @@ BLOCK_MARKERS = (
 # "Too many requests" served as a page: paused and retried like HTTP 429, not a block.
 RATE_LIMIT_URL_MARKERS = ("/waf/captcha",)
 RATE_LIMIT_MARKERS = ("допустимое количество запросов",)
+# A part the store did not have is searched for again this long after the last try.
+NOT_FOUND_RECHECK = timedelta(days=7)
 
 
 class ParserBlocked(Exception):
@@ -84,6 +88,9 @@ class BaseParser(ABC):
         self._run_id: int | None = None
         # The last page fetched (for a snapshot when it then fails to parse).
         self._last_result: FetchResult | None = None
+        # Search URL -> catalogue components it looks for (see search_urls()).
+        self._search_targets: dict[str, list[int]] = {}
+        self._best: dict[int, tuple[bool, Decimal]] = {}
 
     # ---- store-specific part ----
 
@@ -96,15 +103,74 @@ class BaseParser(ABC):
         """Extract raw offers from a page. Must not touch the network or the database."""
 
     def stale_components(self) -> list[Component]:
-        """Catalogue components ordered so that the ones whose price in this store
-        is missing or oldest come first (for parsers that search per product)."""
+        """Catalogue components in search order (for parsers that search per product).
+
+        1. never searched in this store (among them: no price, then a demo price, then the
+           oldest real price);
+        2. then by when the search is due: a part found is due when it was last searched,
+           a part the store did not have only NOT_FOUND_RECHECK later.
+        """
+        due = case(
+            (StoreSearch.found.is_(True), StoreSearch.searched_at),
+            else_=StoreSearch.searched_at + NOT_FOUND_RECHECK,
+        )
         return list(
             self.db.scalars(
                 select(Component)
                 .outerjoin(Offer, (Offer.component_id == Component.id) & (Offer.store == self.store))
-                .order_by(Offer.is_demo.desc().nulls_first(), Offer.updated_at.asc(), Component.id)
+                .outerjoin(
+                    StoreSearch,
+                    (StoreSearch.component_id == Component.id) & (StoreSearch.store == self.store),
+                )
+                .order_by(
+                    StoreSearch.searched_at.is_(None).desc(),
+                    due.asc().nulls_last(),
+                    Offer.is_demo.desc().nulls_first(),
+                    Offer.updated_at.asc(),
+                    Component.id,
+                )
             )
         )
+
+    def search_urls(self, url_for: Callable[[Component], str]) -> list[str]:
+        """Search URLs of `stale_components()`, remembering which component each one is for
+        (the journal in store_searches is written when the page has been looked at)."""
+        urls: list[str] = []
+        self._search_targets = {}
+        for component in self.stale_components():
+            url = url_for(component)
+            if url not in self._search_targets:
+                urls.append(url)
+            self._search_targets.setdefault(url, []).append(component.id)
+        return urls
+
+    def _mark_searched(self, component_ids: list[int], found: set[int] | None = None) -> None:
+        """Record the search: `found` holds the ids the store had (all of them when None)."""
+        if not component_ids:
+            return
+        now = datetime.now(UTC)
+        rows = [
+            {
+                "component_id": cid,
+                "store": self.store,
+                "searched_at": now,
+                "found": found is None or cid in found,
+            }
+            for cid in dict.fromkeys(component_ids)
+        ]
+        stmt = pg_insert(StoreSearch).values(rows)
+        self.db.execute(
+            stmt.on_conflict_do_update(
+                index_elements=[StoreSearch.component_id, StoreSearch.store],
+                set_={"searched_at": stmt.excluded.searched_at, "found": stmt.excluded.found},
+            )
+        )
+        self.db.commit()
+
+    def _page_searched(self, url: str, also_found: set[int] | None = None) -> None:
+        """The search page `url` was read: its components were found or not."""
+        ids = self._search_targets.get(url, []) + sorted(also_found or ())
+        self._mark_searched(ids, found=set(self._best))
 
     def next_page_url(self, html: str, url: str) -> str | None:
         """URL of the next listing page, if the parser wants to follow pagination."""
@@ -273,15 +339,19 @@ class BaseParser(ABC):
                         self.snapshot("empty", url, message)
                         self._error(run, message, url)
                     elif self.found_nothing(html, url):
-                        pass  # the store does not sell this model
+                        self._page_searched(url)  # the store does not sell this model
                     else:
                         # A search that shows nothing at all (not even unrelated items) is
                         # usually a page served while the site is throttling: try it again
-                        # at the end of the run.
+                        # at the end of the run; empty twice = not sold.
                         self.snapshot("empty", url, "поиск не показал ни одного товара, повтор в конце")
-                        retry_later(url, front=False)
+                        if not retry_later(url, front=False):
+                            self._page_searched(url)
                     continue
+                saved_before = set(self._best)
                 self._process(run, raw_offers)
+                # The searched parts, plus any other catalogue part the page had a price for.
+                self._page_searched(url, also_found=set(self._best) - saved_before)
                 follow = self.next_page_url(html, url)
                 if follow:
                     queue.append(follow)

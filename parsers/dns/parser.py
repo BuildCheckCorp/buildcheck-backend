@@ -47,7 +47,7 @@ class DnsParser(BaseParser):
     def start_urls(self) -> list[str]:
         if self.settings.parser_respect_robots:
             return self.category_urls()
-        return [search_url(search_query(c.brand, c.model)) for c in self.stale_components()]
+        return self.search_urls(lambda c: search_url(search_query(c.brand, c.model)))
 
     def category_urls(self) -> list[str]:
         return [BASE_URL + path for path in CATEGORY_PATHS]

@@ -476,7 +476,7 @@ def test_best_offer_per_component_wins_not_the_last_one(db, make_component) -> N
 
 
 def test_stale_running_run_is_closed_and_does_not_block(db, client, admin_headers) -> None:
-    stuck = ParserRun(store="dns", status="running", started_at=datetime.now(UTC) - timedelta(hours=5))
+    stuck = ParserRun(store="dns", status="running", started_at=datetime.now(UTC) - timedelta(hours=7))
     alive = ParserRun(store="regard", status="running", started_at=datetime.now(UTC) - timedelta(minutes=5))
     db.add_all([stuck, alive])
     db.commit()

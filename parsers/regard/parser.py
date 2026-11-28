@@ -100,7 +100,7 @@ class RegardParser(BaseParser):
 
     def start_urls(self) -> list[str]:
         """One search per catalogue component ("brand model"), stalest prices first."""
-        return [search_url(search_query(c.brand, c.model)) for c in self.stale_components()]
+        return self.search_urls(lambda c: search_url(search_query(c.brand, c.model)))
 
     def empty_page_is_error(self, url: str) -> bool:
         # A search for a model the store does not sell is not a layout problem.

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Integer, String, Text, func
+from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, Integer, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base
@@ -41,6 +41,27 @@ class ParserRun(Base):
     errors: Mapped[list[ParserError]] = relationship(
         back_populates="run", cascade="all, delete-orphan", order_by="ParserError.id"
     )
+
+
+class StoreSearch(Base):
+    """When a component was last searched for in a store and whether the store had it.
+
+    The per-product parsers (DNS, Citilink, Regard) order their queue by it: components
+    never searched first, then the stalest searches; a part the store does not sell is
+    looked for again only after parsers.base.NOT_FOUND_RECHECK.
+    """
+
+    __tablename__ = "store_searches"
+    __table_args__ = (
+        CheckConstraint("store IN ('dns', 'citilink', 'regard')", name="ck_store_searches_store"),
+    )
+
+    component_id: Mapped[int] = mapped_column(
+        ForeignKey("components.id", ondelete="CASCADE"), primary_key=True
+    )
+    store: Mapped[str] = mapped_column(String(16), primary_key=True)
+    searched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    found: Mapped[bool] = mapped_column(Boolean)
 
 
 class ParserError(Base):

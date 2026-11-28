@@ -41,7 +41,8 @@ class Settings(BaseSettings):
     parser_delay_seconds: float = 3.0
     parser_timeout_seconds: float = 20.0
     # Upper bound of pages one store run may request.
-    parser_max_pages_per_run: int = 100
+    # 300 searches: the ~900-part catalogue is gone through in three nights.
+    parser_max_pages_per_run: int = 300
     # Render JS-driven stores (DNS, Citilink) in a browser; off = plain HTTP only.
     # Regard always uses plain HTTP: its pages carry the product data server-side.
     parser_use_browser: bool = True
