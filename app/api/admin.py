@@ -13,6 +13,7 @@ from app.schemas.admin import (
     ParserRunDetail,
     ParserRunOut,
     ParserRunPage,
+    ParserRunReport,
     RuleOut,
     RuleUpdateIn,
     RunRequestIn,
@@ -94,6 +95,12 @@ def list_parser_runs(
 def get_parser_run(run_id: int, admin: AdminDep) -> ParserRunDetail:
     """A run with its error log."""
     return ParserRunDetail.model_validate(admin.get_run(run_id))
+
+
+@router.get("/parsers/runs/{run_id}/report", response_model=ParserRunReport)
+def get_parser_run_report(run_id: int, admin: AdminDep) -> ParserRunReport:
+    """Parts the run searched for in the store: found (price, product link) or not (search link)."""
+    return admin.run_report(run_id)
 
 
 def get_snapshot_store() -> SnapshotStore | None:

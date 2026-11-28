@@ -161,6 +161,72 @@ def test_rule_params_change_check_result(client, admin_headers, make_component) 
     }
 
 
+def test_run_report_lists_found_and_missing_parts_with_links(
+    client, admin_headers, db, make_component
+) -> None:
+    from datetime import UTC, datetime, timedelta
+
+    from app.models import Offer, StoreSearch
+
+    start = datetime.now(UTC) - timedelta(hours=1)
+    found = make_component("cpu", brand="AMD", model="Ryzen 5 7600", prices={"citilink": 15990})
+    missing = make_component("case", brand="Zalman", model="S2 Black", prices={"citilink": 4990})
+    earlier = make_component("psu", brand="Be Quiet", model="Pure Power 12 750W", prices={})
+    db.scalar(
+        select(Offer).where(Offer.component_id == missing.id)
+    ).is_demo = True  # a demo price is not "found"
+    run = ParserRun(
+        store="citilink",
+        trigger="manual",
+        status="success",
+        started_at=start,
+        finished_at=start + timedelta(minutes=30),
+    )
+    imported = ParserRun(
+        store="citilink", trigger="import", status="success", started_at=start, finished_at=start
+    )
+    db.add_all([run, imported])
+    minute = timedelta(minutes=1)
+    db.add_all(
+        [
+            StoreSearch(component_id=found.id, store="citilink", searched_at=start + 5 * minute, found=True),
+            StoreSearch(
+                component_id=missing.id, store="citilink", searched_at=start + 6 * minute, found=False
+            ),
+            StoreSearch(
+                component_id=earlier.id, store="citilink", searched_at=start - 60 * minute, found=False
+            ),
+            # the same part in another store is not this run's business
+            StoreSearch(component_id=found.id, store="regard", searched_at=start + 5 * minute, found=False),
+        ]
+    )
+    db.commit()
+
+    response = client.get(f"/api/admin/parsers/runs/{run.id}/report", headers=admin_headers)
+    assert response.status_code == 200, response.text
+    report = response.json()
+    assert (report["found_count"], report["not_found_count"]) == (1, 1)
+    first, second = report["items"]
+    assert first["component_id"] == found.id and first["found"] is True
+    assert float(first["price"]) == 15990 and first["offer_url"]
+    assert first["search_url"] == "https://www.citilink.ru/search/?text=AMD%20Ryzen%205%207600"
+    assert second["component_id"] == missing.id and second["found"] is False
+    assert second["price"] is None and second["offer_url"] is None
+    assert second["search_url"].startswith("https://www.citilink.ru/search/?text=Zalman")
+
+    assert (
+        client.get(f"/api/admin/parsers/runs/{imported.id}/report", headers=admin_headers).json()["items"]
+        == []
+    )
+    assert client.get("/api/admin/parsers/runs/999999/report", headers=admin_headers).status_code == 404
+
+
+def test_run_report_is_for_admins_only(client, register) -> None:
+    headers = register()["headers"]
+    assert client.get("/api/admin/parsers/runs/1/report", headers=headers).status_code == 403
+    assert client.get("/api/admin/parsers/runs/1/report").status_code == 401
+
+
 def test_trusted_sellers_api_is_gone(client, admin_headers) -> None:
     """Ozon (the only marketplace) was replaced by Regard: no seller list any more."""
     assert client.get("/api/admin/trusted-sellers", headers=admin_headers).status_code == 404

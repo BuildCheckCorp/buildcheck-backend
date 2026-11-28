@@ -8,11 +8,13 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.compat.rules import ALL_RULES
 from app.errors import ConflictError, NotFoundError, ValidationFailed
-from app.models import STORES, CompatRule, Offer, ParserRun
-from app.schemas.admin import ParserRunOut, RuleOut, StoreStatus
+from app.models import STORES, CompatRule, Component, Offer, ParserRun, StoreSearch
+from app.schemas.admin import ParserRunOut, ParserRunReport, RuleOut, RunReportItem, StoreStatus
 
 RULE_CLASSES = {rule.code: rule for rule in ALL_RULES}
 ACTIVE_STATUSES = ("queued", "running")
+# Runs that search the store part by part (a price file or a catalogue import does not).
+SEARCH_TRIGGERS = ("schedule", "manual")
 # Keep in sync with parsers.scheduler.STALE_AFTER.
 STALE_AFTER = timedelta(hours=6)
 
@@ -98,6 +100,64 @@ class AdminService:
         if not run:
             raise NotFoundError("Запуск не найден")
         return run
+
+    def run_report(self, run_id: int) -> ParserRunReport:
+        """Parts a store update searched for, found or not, with the links to check them.
+
+        The search journal keeps the latest search of every part, so the report of a run
+        holds the parts whose latest search happened during that run. Price imports and
+        catalogue imports do not search: their report is empty.
+        """
+        from parsers.registry import search_url_for
+
+        run = self.db.get(ParserRun, run_id)
+        if run is None:
+            raise NotFoundError("Запуск не найден")
+        items: list[RunReportItem] = []
+        if run.started_at is not None and run.trigger in SEARCH_TRIGGERS:
+            until = run.finished_at or datetime.now(UTC)
+            rows = self.db.execute(
+                select(StoreSearch, Component, Offer)
+                .join(Component, Component.id == StoreSearch.component_id)
+                .outerjoin(
+                    Offer,
+                    and_(
+                        Offer.component_id == StoreSearch.component_id,
+                        Offer.store == StoreSearch.store,
+                        Offer.is_demo.is_(False),
+                    ),
+                )
+                .where(
+                    StoreSearch.store == run.store,
+                    StoreSearch.searched_at >= run.started_at,
+                    StoreSearch.searched_at <= until,
+                )
+                .order_by(StoreSearch.found.desc(), Component.category, Component.brand, Component.model)
+            ).all()
+            for search, component, offer in rows:
+                found = search.found and offer is not None
+                items.append(
+                    RunReportItem(
+                        component_id=component.id,
+                        category=component.category,
+                        brand=component.brand,
+                        model=component.model,
+                        found=found,
+                        searched_at=search.searched_at,
+                        price=offer.price if found else None,
+                        in_stock=offer.in_stock if found else None,
+                        offer_url=offer.url if found else None,
+                        search_url=search_url_for(run.store, component.brand, component.model) or "",
+                    )
+                )
+        found_count = sum(1 for item in items if item.found)
+        return ParserRunReport(
+            run_id=run.id,
+            store=run.store,
+            found_count=found_count,
+            not_found_count=len(items) - found_count,
+            items=items,
+        )
 
     def store_statuses(self) -> list[StoreStatus]:
         stats = {

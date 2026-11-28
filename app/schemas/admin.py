@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from decimal import Decimal
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -35,6 +36,35 @@ class ParserRunOut(BaseModel):
 
 class ParserRunDetail(ParserRunOut):
     errors: list[ParserErrorOut]
+
+
+class RunReportItem(BaseModel):
+    """One catalogue part a run searched for in the store."""
+
+    component_id: int
+    category: str
+    brand: str
+    model: str
+    found: bool
+    searched_at: datetime
+    price: Decimal | None = Field(description="The store's current real price, when found")
+    in_stock: bool | None
+    offer_url: str | None = Field(description="Product page in the store, when found")
+    search_url: str = Field(description="The store search the parser opened for this part")
+
+
+class ParserRunReport(BaseModel):
+    """What a store update searched for and what it found.
+
+    Built from the search journal, which keeps only the latest search of each part: a part
+    searched again by a later run of the store is shown in that run's report instead.
+    """
+
+    run_id: int
+    store: StoreCode
+    found_count: int
+    not_found_count: int
+    items: list[RunReportItem]
 
 
 class ParserRunPage(BaseModel):
