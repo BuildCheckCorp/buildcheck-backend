@@ -32,7 +32,7 @@ from parsers.dns.listing import (
     parse_cards,
     search_url,
 )
-from parsers.normalizer import NormalizedOffer, RawOffer, SkipOffer, search_query
+from parsers.normalizer import NormalizationError, NormalizedOffer, RawOffer, SkipOffer, search_query
 
 __all__ = ["DnsParser", "clean_title"]
 
@@ -74,12 +74,20 @@ class DnsParser(BaseParser):
         """A card DNS shows as "Нет в наличии" has no price. It is not a broken card:
         a catalogue part with a real DNS price saved earlier keeps that price and is
         marked out of stock (a demo price is never turned into a real one); anything
-        else is skipped."""
-        if raw.url not in self._sold_out_urls:
+        else is skipped.
+
+        A card without a price that is not "Нет в наличии" is still loading: DNS appends
+        the next page's cards while the listing is scrolled and fills their prices a moment
+        later. Such a card of a product outside the catalogue is skipped like any other
+        one; for a catalogue part the journal says the price did not load."""
+        sold_out = raw.url in self._sold_out_urls
+        if not sold_out and raw.price not in (None, ""):
             return super().normalize(raw)
         match = self.normalizer.find_component(raw.mpn, raw.brand, raw.model, raw.title)
         if match is None:
             raise SkipOffer(f"товара нет в каталоге: {raw.title}")
+        if not sold_out:
+            raise NormalizationError("DNS не успел показать цену (карточка ещё загружалась)")
         component_id, matched_by = match
         known = self.db.scalar(
             select(Offer).where(Offer.component_id == component_id, Offer.store == self.store)

@@ -407,6 +407,69 @@ def test_dns_skips_cards_still_loading_after_infinite_scroll(db) -> None:
     assert len(offers) == 5 and all("blok-pitania-x" not in o.url for o in offers)
 
 
+def test_dns_card_whose_price_is_still_rendering(db, make_component) -> None:
+    """Seen live (2026-11-28, 48 errors "не удалось разобрать цену: None"): the cards appended
+    by scrolling were caught half-rendered, a buy block without the price. Those of products
+    outside the catalogue are skipped silently; a catalogue part gets a clear journal entry."""
+    model = "Vengeance LPX DDR4-3200 2x8GB CL16"
+    known = make_component("ram", brand="Corsair", model=model, mpn="CMK16GX4M2B3200C16", prices={})
+
+    def half_rendered(slug: str, title: str) -> str:
+        return (
+            '<div class="catalog-product ui-button-widget">'
+            f'<a class="catalog-product__name ui-link" href="/product/ff04/{slug}/"><span>{title}</span></a>'
+            '<div class="product-buy product-buy_one-line catalog-product__buy">'
+            '<div class="product-buy__price-wrap"></div><button class="buy-btn">Купить</button>'
+            "</div></div>"
+        )
+
+    ram = "Оперативная память"
+    cards = [
+        half_rendered("ram-other", f"{ram} Silicon Power XPOWER Zenith [SP016GXLZU320BDD]"),
+        half_rendered("ram-known", f"{ram} Corsair Vengeance LPX [CMK16GX4M2B3200C16]"),
+    ]
+    run = DnsParser(db, fetcher=FakeFetcher(default=page("<div>" + "".join(cards) + "</div>"))).run()
+
+    messages = list(db.scalars(select(ParserError.message).where(ParserError.run_id == run.id)))
+    assert messages == ["DNS не успел показать цену (карточка ещё загружалась)"]
+    assert db.scalar(select(Offer).where(Offer.component_id == known.id, Offer.store == "dns")) is None
+
+
+CITILINK_CAPTCHA = (
+    "<html><head><title>429</title><style>"
+    + "x" * 120_000  # the real page inlines its fonts: far over the 20 KB block-page limit
+    + "</style></head><body><h1>Превышено допустимое количество запросов</h1></body></html>"
+)
+
+
+def test_citilink_captcha_page_is_a_rate_limit(db, make_component) -> None:
+    """Seen live (2026-11-28): Citilink sends /waf/captcha/show/ instead of the product page.
+    It is paused and retried like HTTP 429, not taken for an empty search result."""
+    make_component("cpu", brand="AMD", model="Ryzen 7 9800X3D", mpn="100-100001084WOF", prices={})
+    captcha = page(CITILINK_CAPTCHA, url="https://www.citilink.ru/waf/captcha/show/?_from=x")
+
+    class CaptchaOnce(FakeFetcher):
+        pauses: list[float] = []
+
+        def get(self, url: str, browser: bool = False, wait_selector: str | None = None) -> FetchResult:
+            self.requested.append(url)
+            return captcha if len(self.requested) == 1 else page(fixture("citilink/category_processory.html"))
+
+        def slow_down(self, url: str, pause_seconds: float) -> float:
+            self.pauses.append(pause_seconds)
+            return pause_seconds
+
+    fetcher = CaptchaOnce()
+    run = CitilinkParser(db, fetcher=fetcher).run()
+    assert len(fetcher.requested) == 2 and fetcher.requested[0] == fetcher.requested[1]
+    assert len(fetcher.pauses) == 1 and run.errors_count == 0
+
+    parser = CitilinkParser(db, fetcher=FakeFetcher(default=captcha))
+    assert parser.looks_rate_limited(200, CITILINK_CAPTCHA, "https://www.citilink.ru/waf/captcha/show/")
+    assert parser.looks_rate_limited(200, CITILINK_CAPTCHA, "https://www.citilink.ru/search/?text=x")
+    assert not parser.looks_rate_limited(200, fixture("citilink/category_processory.html"), "u")
+
+
 def test_dns_run_partial_with_journal(db, make_component) -> None:
     cpu = make_component("cpu", brand="AMD", model="Ryzen 5 7600X", mpn="100-100000593WOF", prices={"dns": 1})
     x3d = make_component("cpu", brand="AMD", model="Ryzen 7 9800X3D", mpn="100-100001084WOF", prices={})

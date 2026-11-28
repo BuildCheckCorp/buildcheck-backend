@@ -40,6 +40,9 @@ BLOCK_MARKERS = (
     "antibot",
     "qrator",
 )
+# "Too many requests" served as a page: paused and retried like HTTP 429, not a block.
+RATE_LIMIT_URL_MARKERS = ("/waf/captcha",)
+RATE_LIMIT_MARKERS = ("допустимое количество запросов",)
 
 
 class ParserBlocked(Exception):
@@ -115,10 +118,18 @@ class BaseParser(ABC):
 
     # ---- pipeline steps ----
 
+    def looks_rate_limited(self, status: int, html: str, final_url: str) -> bool:
+        """True for "too many requests", also when it comes as a captcha page with any status
+        (Citilink redirects to /waf/captcha/show/, a page over 100 KB with fonts inlined)."""
+        if status == 429 or any(marker in final_url for marker in RATE_LIMIT_URL_MARKERS):
+            return True
+        # The whole page: the text comes after the inlined fonts.
+        return any(marker in html for marker in RATE_LIMIT_MARKERS)
+
     def fetch(self, url: str) -> str:
         """Download a page; raises FetchError or ParserBlocked."""
         result = self.fetcher.get(url, browser=self.needs_browser, wait_selector=self.wait_selector)
-        if result.status == 429:
+        if self.looks_rate_limited(result.status, result.html, result.url or ""):
             raise RateLimited(result.retry_after)
         if self.looks_blocked(result.status, result.html):
             raise ParserBlocked(f"магазин не отдал страницу (HTTP {result.status}, защита от ботов)")
