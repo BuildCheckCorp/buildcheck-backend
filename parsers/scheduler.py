@@ -9,6 +9,7 @@ the other stores, so a failure of one parser does not affect the others.
 from __future__ import annotations
 
 import logging
+import threading
 from collections.abc import Callable
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from datetime import UTC, datetime, timedelta
@@ -44,6 +45,7 @@ class ParserScheduler:
         self.session_factory = session_factory
         self.parsers = parsers if parsers is not None else PARSERS
         self.settings = settings or get_settings()
+        self._processing = threading.Lock()
 
     def enqueue_all(self, trigger: str = "schedule") -> list[int]:
         """Queue an update for every registered store that has no pending run."""
@@ -110,12 +112,22 @@ class ParserScheduler:
                     active[pool.submit(self._execute_claimed, run_id)] = store
                 if not active:
                     return executed
-                done, _ = wait(active, return_when=FIRST_COMPLETED)
+                # Wake up now and then: a run queued meanwhile for an idle store starts at once.
+                done, _ = wait(active, timeout=POLL_SECONDS, return_when=FIRST_COMPLETED)
                 for future in done:
                     store = active.pop(future)
                     if future.exception() is not None:  # database down: close_stale_runs() cleans up
                         log.error("run of %s failed: %r", store, future.exception())
                     executed += 1
+
+    def poll_queue(self) -> int:
+        """The periodic job: process the queue unless that is already going on."""
+        if not self._processing.acquire(blocking=False):
+            return 0  # process_queue() is running and picks up new runs itself
+        try:
+            return self.process_queue()
+        finally:
+            self._processing.release()
 
     def _claim(self, busy: set[str]) -> list[tuple[int, str]]:
         """Mark the oldest queued run of every store not in `busy` as running."""
@@ -211,7 +223,14 @@ class ParserScheduler:
             coalesce=True,
         )
         scheduler.add_job(
-            self.process_queue, "interval", seconds=POLL_SECONDS, id="queue", max_instances=1, coalesce=True
+            # max_instances=2: the tick that comes while the queue is being processed returns
+            # at once (see poll_queue) instead of APScheduler warning every 5 seconds.
+            self.poll_queue,
+            "interval",
+            seconds=POLL_SECONDS,
+            id="queue",
+            max_instances=2,
+            coalesce=True,
         )
         log.info(
             "parser worker started: stores=%s, daily update at %02d:%02d %s",

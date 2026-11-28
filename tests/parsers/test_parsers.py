@@ -1006,6 +1006,48 @@ def test_scheduler_executes_admin_queued_run_and_recovers(db, client, admin_head
     assert db.scalar(select(ParserRun).where(ParserRun.store == "dns")).status == "failed"
 
 
+def test_poll_while_processing_returns_and_new_runs_start_early(db) -> None:
+    import threading
+
+    from app.db import SessionLocal
+
+    release_dns = threading.Event()
+    regard_done = threading.Event()
+
+    class SlowDns(TwoPageParser):
+        store = "dns"
+
+        def run(self, run=None, trigger="manual"):
+            release_dns.wait(timeout=20)
+            run.status = "success"
+            self.db.commit()
+            return run
+
+    class QuickRegard(TwoPageParser):
+        store = "regard"
+
+        def run(self, run=None, trigger="manual"):
+            run.status = "success"
+            self.db.commit()
+            regard_done.set()
+            return run
+
+    scheduler = ParserScheduler(SessionLocal, {"dns": SlowDns, "regard": QuickRegard})
+    db.add(ParserRun(store="dns", status="queued", trigger="manual"))
+    db.commit()
+    worker = threading.Thread(target=scheduler.poll_queue)
+    worker.start()
+    try:
+        assert scheduler.poll_queue() == 0  # the queue is already being processed
+        # Regard queued while DNS is still running starts without waiting for DNS
+        db.add(ParserRun(store="regard", status="queued", trigger="manual"))
+        db.commit()
+        assert regard_done.wait(timeout=15)
+    finally:
+        release_dns.set()
+        worker.join(timeout=20)
+
+
 def test_scheduler_runs_stores_in_parallel_and_one_store_in_turn(db) -> None:
     import threading
 
