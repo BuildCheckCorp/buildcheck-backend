@@ -54,6 +54,31 @@ class AdminService:
         self.db.commit()
         return runs
 
+    def request_catalog_import(self) -> ParserRun:
+        """Queue an import of new components from DNS into the database.
+
+        It runs in the parser worker like a store update (trigger "catalog") and shares
+        DNS with the price update, so it is not queued next to another DNS run.
+        """
+        alive_since = datetime.now(UTC) - STALE_AFTER
+        busy = self.db.scalar(
+            select(ParserRun.id).where(
+                ParserRun.store == "dns",
+                or_(
+                    ParserRun.status == "queued",
+                    and_(ParserRun.status == "running", ParserRun.started_at >= alive_since),
+                    # an import takes hours: a long "running" one is not dead
+                    and_(ParserRun.status == "running", ParserRun.trigger == "catalog"),
+                ),
+            )
+        )
+        if busy is not None:
+            raise ConflictError("DNS уже обновляется или стоит в очереди")
+        run = ParserRun(store="dns", trigger="catalog", status="queued")
+        self.db.add(run)
+        self.db.commit()
+        return run
+
     def list_runs(
         self, store: str | None, status: str | None, page: int, page_size: int
     ) -> tuple[list[ParserRun], int]:

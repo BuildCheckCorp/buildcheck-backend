@@ -51,6 +51,8 @@ class Settings(BaseSettings):
     parser_schedule_hour: int = 4
     parser_schedule_minute: int = 0
     parser_timezone: str = "Europe/Moscow"
+    # Catalogue import from DNS requested in the admin panel: listing pages per DNS section.
+    catalog_import_pages: int = 3
 
     @property
     def cors_origin_list(self) -> list[str]:

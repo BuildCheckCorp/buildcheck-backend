@@ -44,6 +44,17 @@ def run_parsers(data: RunRequestIn, admin: AdminDep) -> list[ParserRunOut]:
     return [ParserRunOut.model_validate(r) for r in admin.request_runs(data.store)]
 
 
+@router.post("/catalog/import", response_model=ParserRunOut, status_code=status.HTTP_202_ACCEPTED)
+def import_catalog(admin: AdminDep) -> ParserRunOut:
+    """Queue an import of new components from DNS into the catalogue.
+
+    The parser worker walks the DNS listings, adds the products the catalogue does not
+    have with their specs and DNS price, and records a run with trigger "catalog" in the
+    journal (added count, skipped products with the reason). Takes about an hour or two.
+    """
+    return ParserRunOut.model_validate(admin.request_catalog_import())
+
+
 @router.post("/prices/import", response_model=ParserRunDetail)
 async def import_prices(
     db: DbDep,

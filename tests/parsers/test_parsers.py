@@ -386,9 +386,8 @@ def test_dns_search_does_not_paginate(db) -> None:
     parser = DnsParser(db, fetcher=FakeFetcher())
     html = fixture("dns/catalog_processory.html")
     assert parser.next_page_url(html, "https://www.dns-shop.ru/search/?q=AMD") is None
-    listing = "https://www.dns-shop.ru/catalog/x/processory/"
-    assert parser.next_page_url(html, listing).endswith("?page=2")
-    assert parser.next_page_url(html, listing + "?page=2") is None  # 2 pages
+    assert parser.next_page_url(html, "https://www.dns-shop.ru/catalog/x/processory/").endswith("?p=2")
+    assert parser.next_page_url(html, "https://www.dns-shop.ru/catalog/x/processory/?p=2") is None  # 2 pages
 
 
 def test_dns_skips_cards_still_loading_after_infinite_scroll(db) -> None:

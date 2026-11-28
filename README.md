@@ -100,6 +100,7 @@ Environment variables (see `.env.example`):
 | `PARSER_CDP_URL` | empty | connect to an already running Obscura instead of starting one |
 | `PARSER_USER_AGENT` | empty | User-Agent override |
 | `PARSER_SCHEDULE_HOUR` / `_MINUTE` / `PARSER_TIMEZONE` | 4 / 0 / Europe/Moscow | daily update |
+| `CATALOG_IMPORT_PAGES` | 3 | DNS listing pages per section for the catalogue import from the admin panel |
 
 ## Common tasks
 
@@ -157,6 +158,43 @@ trigger `import`. Used for stores that block automated clients (DNS, Ozon) when 
 list is obtained legitimately. Admin API: `POST /api/admin/prices/import` (multipart:
 `store`, `file`, up to 10 MB). CLI: `python -m parsers.feed <store> <file>`. Format details
 are in the module docstring; an example is `seed/examples/price-import-example.csv`.
+
+## Catalogue import from DNS
+
+The price parsers only price the components already in the catalogue. New components
+come from `parsers/dns/catalog_import.py`, two ways:
+
+**Into a file**, loaded into any database later. `collect` writes `seed/dns_catalog.json`
+(the seed catalogue format plus `color`, `variant_group`, DNS `title` and `url`); `load`
+puts into the database the entries it does not have yet.
+
+```bash
+# collect on the host: the repository is mounted, the file lands in seed/
+docker run --rm -v "$PWD":/srv -w /srv --entrypoint python buildcheck-backend:latest \
+  -m parsers.dns.catalog_import collect           # 3 listing pages per DNS section
+#   --pages 0 = every page (≈ 9 000 products, many hours); --category gpu (repeatable); --limit N
+#   --refresh: open again what the file holds or skipped (after a mapping fix) and rewrite it
+docker compose -f ../buildcheck-infra/docker-compose.yml exec -T parser-worker \
+  python -m parsers.dns.catalog_import load --dry-run   # what would be added, no writes
+docker compose -f ../buildcheck-infra/docker-compose.yml exec -T parser-worker \
+  python -m parsers.dns.catalog_import load
+```
+
+**Straight into the database** from the admin panel: `POST /api/admin/catalog/import`
+queues a run with trigger `catalog`; the parser worker collects
+`CATALOG_IMPORT_PAGES` (default 3) listing pages per DNS section, loads the new products
+and records the count and the skipped products with reasons in the run journal.
+
+Both walk the DNS listings of the eight categories (coolers include AIO, storage includes
+M.2, 2.5" SSD and 3.5" HDD), popular first. For each product the full characteristics page
+is read and mapped onto `app/schemas/specs.py` (`parsers/dns/specs.py`); a product missing
+a field the compatibility rules need is skipped with the reason, never filled with a
+guess (the one exception: a GPU without "Потребляемая мощность" gets its chip's
+reference board power from NVIDIA / AMD). The file is saved after every product, and a repeated run skips what the file
+already holds (and, for the database import, every product with a DNS offer), so after new
+hardware comes out only new products are opened. Colour versions of one product are
+separate components sharing `variant_group` in the file. Added components are real
+(`is_demo=false`) and get their DNS price at once.
 
 ## Parser rules
 

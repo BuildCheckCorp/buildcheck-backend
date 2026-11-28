@@ -26,6 +26,8 @@ from parsers.registry import PARSERS
 log = logging.getLogger("parsers.scheduler")
 
 POLL_SECONDS = 5
+# parser_runs.trigger of a catalogue import from DNS (app.services.admin queues it).
+CATALOG_TRIGGER = "catalog"
 # A full store update takes minutes; anything "running" this long is dead.
 STALE_AFTER = timedelta(hours=2)
 
@@ -113,6 +115,8 @@ class ParserScheduler:
 
     def execute(self, db: Session, run: ParserRun) -> ParserRun:
         """Run one store's parser; any failure ends up in the journal, never propagates."""
+        if run.trigger == CATALOG_TRIGGER:
+            return self._import_catalog(db, run)
         parser_cls = self.parsers.get(run.store)
         if parser_cls is None:
             run.status = "failed"
@@ -131,6 +135,21 @@ class ParserScheduler:
             except Exception:  # noqa: BLE001 - the session may be beyond repair
                 log.debug("rollback failed", exc_info=True)
             return self._mark_failed(run_id, f"сбой парсера: {type(exc).__name__}: {exc}") or run
+
+    def _import_catalog(self, db: Session, run: ParserRun) -> ParserRun:
+        """New components from DNS into the database (requested in the admin panel)."""
+        from parsers.dns.catalog_import import run_catalog_import
+
+        run_id = run.id
+        try:
+            return run_catalog_import(db, run, self.settings)
+        except Exception as exc:  # noqa: BLE001 - the run must end in the journal
+            log.exception("catalogue import failed")
+            try:
+                db.rollback()
+            except Exception:  # noqa: BLE001
+                log.debug("rollback failed", exc_info=True)
+            return self._mark_failed(run_id, f"сбой импорта каталога: {type(exc).__name__}: {exc}") or run
 
     def _mark_failed(self, run_id: int, message: str) -> ParserRun | None:
         """Write the final status in a fresh session (the original one may be broken)."""

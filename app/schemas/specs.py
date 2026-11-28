@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 MemType = Literal["DDR4", "DDR5"]
 MbFormFactor = Literal["E-ATX", "ATX", "mATX", "Mini-ITX"]
@@ -100,10 +100,20 @@ class CaseSpecs(_Specs):
 
 class CoolerSpecs(_Specs):
     supported_sockets: list[str] = Field(min_length=1)
-    height_mm: PositiveInt = Field(description="Tower height; for AIO - pump block height")
+    # Required for tower coolers (checked against the case); for an AIO it is the pump
+    # block height, which stores often do not publish and no rule uses.
+    height_mm: PositiveInt | None = Field(None, description="Tower height; for AIO - pump block height")
     type: CoolerType = "air"
     tdp_rating: PositiveInt | None = Field(None, description="Heat the cooler is rated to dissipate, W")
     radiator_mm: PositiveInt | None = Field(None, description="AIO radiator size: 120/240/280/360/420")
+
+    @model_validator(mode="after")
+    def _tower_has_height(self) -> CoolerSpecs:
+        if self.type == "air" and self.height_mm is None:
+            raise ValueError("height_mm is required for an air cooler")
+        if self.type == "aio" and self.radiator_mm is None:
+            raise ValueError("radiator_mm is required for an AIO")
+        return self
 
 
 class StorageSpecs(_Specs):
