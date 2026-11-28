@@ -23,6 +23,8 @@ DEFAULT_USER_AGENT = (
 MAX_DELAY_SECONDS = 30.0
 MAX_PAUSE_SECONDS = 120.0
 DEFAULT_RATE_LIMIT_PAUSE = 30.0
+# How long a rendered page may take to complete its content (see Fetcher.get, ready_condition).
+READY_TIMEOUT_MS = 10_000
 
 
 def parse_retry_after(value: str | None) -> float | None:
@@ -36,6 +38,10 @@ def parse_retry_after(value: str | None) -> float | None:
 
 class FetchError(Exception):
     """The page could not be retrieved (network error, timeout, robots.txt)."""
+
+
+class PageTimeout(FetchError):
+    """The page did not even start loading in time (the site was slow at that moment)."""
 
 
 class RobotsDisallowed(FetchError):
@@ -153,8 +159,13 @@ class Fetcher:
         browser: bool = False,
         wait_selector: str | None = None,
         expand_selector: str | None = None,
+        ready_condition: str | None = None,
     ) -> FetchResult:
         """Download a page.
+
+        `ready_condition` (browser mode): a JavaScript expression that becomes true when
+        the rendered content is complete (every product card shows its price); the page
+        is given up to READY_TIMEOUT_MS more for it after rendering and scrolling.
 
         `wait_selector` (browser mode): CSS selector of the content the caller
         is after; the page is given time to render it before the HTML is taken.
@@ -166,7 +177,7 @@ class Fetcher:
             raise RobotsDisallowed(f"robots.txt запрещает адрес {url}")
         self._throttle(urlsplit(url).netloc)
         if browser and self.settings.parser_use_browser:
-            return self._get_with_browser(url, wait_selector, expand_selector)
+            return self._get_with_browser(url, wait_selector, expand_selector, ready_condition)
         try:
             response = self._session.get(url, timeout=self.settings.parser_timeout_seconds)
         except requests.RequestException as exc:
@@ -182,7 +193,11 @@ class Fetcher:
         )
 
     def _get_with_browser(
-        self, url: str, wait_selector: str | None = None, expand_selector: str | None = None
+        self,
+        url: str,
+        wait_selector: str | None = None,
+        expand_selector: str | None = None,
+        ready_condition: str | None = None,
     ) -> FetchResult:
         try:
             context = self._browser_context()
@@ -208,6 +223,8 @@ class Fetcher:
                     status = 200
                 if rendered and expand_selector and wait_selector:
                     self._expand(page, expand_selector, wait_selector)
+                if rendered and ready_condition:
+                    self._wait_until_ready(page, ready_condition)
                 html = self._settled_content(page, wait_selector)
                 return FetchResult(url=page.url, status=status, html=html)
             finally:
@@ -215,6 +232,11 @@ class Fetcher:
         except FetchError:
             raise
         except Exception as exc:  # noqa: BLE001 - Playwright raises many error types
+            if type(exc).__name__ == "TimeoutError" and "Page.goto" in str(exc):
+                seconds = self.settings.parser_timeout_seconds
+                raise PageTimeout(
+                    f"страница не открылась за {seconds:.0f} с (сайт отвечал медленно)"
+                ) from exc
             raise FetchError(
                 f"браузер не смог открыть страницу: {type(exc).__name__}: {str(exc)[:200]}"
             ) from exc
@@ -256,6 +278,19 @@ class Fetcher:
             return True
         except Exception as exc:  # noqa: BLE001 - Playwright raises many error types
             log.warning("%s: content not expanded: %s", page.url, str(exc)[:200])
+            return False
+
+    @staticmethod
+    def _wait_until_ready(page: Any, ready_condition: str) -> bool:
+        """Give the page time to finish its content (prices of cards added by scrolling).
+        False on timeout: the caller gets the page as it is and judges each card."""
+        try:
+            page.wait_for_function(ready_condition, timeout=READY_TIMEOUT_MS, polling=250)
+            return True
+        except Exception as exc:  # noqa: BLE001 - Playwright raises many error types
+            log.info(
+                "%s: content still incomplete after %d ms: %s", page.url, READY_TIMEOUT_MS, str(exc)[:120]
+            )
             return False
 
     @staticmethod

@@ -36,12 +36,20 @@ from parsers.normalizer import NormalizationError, NormalizedOffer, RawOffer, Sk
 
 __all__ = ["DnsParser", "clean_title"]
 
+READY_CONDITION = (
+    f"[...document.querySelectorAll({CARD_SELECTOR!r})].every("
+    "c => c.querySelector('.product-buy__price, .product-buy__price-wrap_not-avail'))"
+)
+
 
 class DnsParser(BaseParser):
     store = "dns"
     title = "DNS"
     needs_browser = True
     wait_selector = f"{CARD_SELECTOR} .product-buy__price"
+    # Cards appended while the listing is scrolled get their price a moment later:
+    # the page is complete when every card shows a price or "Нет в наличии".
+    ready_condition = READY_CONDITION
     pages_per_category = 2
 
     def start_urls(self) -> list[str]:

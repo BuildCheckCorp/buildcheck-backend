@@ -57,8 +57,15 @@ class FakeFetcher:
         self.requested: list[str] = []
         self.closed = False
 
-    def get(self, url: str, browser: bool = False, wait_selector: str | None = None) -> FetchResult:
+    def get(
+        self,
+        url: str,
+        browser: bool = False,
+        wait_selector: str | None = None,
+        ready_condition: str | None = None,
+    ) -> FetchResult:
         self.requested.append(url)
+        self.ready_condition = ready_condition
         result = self.pages.get(url, self.default)
         if result is None:
             raise FetchError("HTTP 404")
@@ -721,6 +728,39 @@ def test_run_survives_network_and_parse_errors(db, make_component) -> None:
     assert run.status == "failed" and run.errors_count == 3
     messages = [e.message for e in db.scalars(select(ParserError).where(ParserError.run_id == run.id))]
     assert any("не удалось разобрать страницу" in m for m in messages)
+
+
+def test_page_that_did_not_open_in_time_is_tried_again_at_the_end(db, make_component) -> None:
+    from parsers.http import PageTimeout
+
+    b = make_component("cpu", mpn="BBB-2", prices={})
+
+    class SlowOnce(FakeFetcher):
+        def get(self, url, browser=False, wait_selector=None):
+            if url.endswith("/b") and self.requested.count(url) == 0:
+                self.requested.append(url)
+                raise PageTimeout("страница не открылась за 20 с (сайт отвечал медленно)")
+            return super().get(url, browser, wait_selector)
+
+    fetcher = SlowOnce(default=page("BBB-2"))
+    run = TwoPageParser(db, fetcher=fetcher).run()
+    assert fetcher.requested[-1] == "https://shop.test/b"  # retried after the others
+    assert run.status == "success" and run.errors_count == 0
+    assert db.scalar(select(Offer).where(Offer.component_id == b.id)) is not None
+
+    # still too slow on the second try: one error in the journal
+    slow = PageTimeout("страница не открылась за 20 с (сайт отвечал медленно)")
+    fetcher = FakeFetcher({"https://shop.test/a": slow}, default=page("BBB-2"))
+    run = TwoPageParser(db, fetcher=fetcher).run()
+    assert fetcher.requested == [f"https://shop.test/{p}" for p in ("a", "b", "c", "a")]
+    assert run.status == "partial" and run.errors_count == 1
+
+
+def test_browser_parser_passes_its_ready_condition(db) -> None:
+    fetcher = FakeFetcher(default=page("<html></html>"))
+    DnsParser(db, fetcher=fetcher).fetch("https://www.dns-shop.ru/search/?q=x")
+    assert "product-buy__price-wrap_not-avail" in fetcher.ready_condition
+    assert "catalog-product" in fetcher.ready_condition
 
 
 def test_run_respects_page_limit(db) -> None:

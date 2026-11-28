@@ -21,7 +21,7 @@ from sqlalchemy.orm import Session
 
 from app.config import Settings, get_settings
 from app.models import Component, Offer, ParserError, ParserRun, StoreSearch
-from parsers.http import DEFAULT_RATE_LIMIT_PAUSE, Fetcher, FetchError, FetchResult
+from parsers.http import DEFAULT_RATE_LIMIT_PAUSE, Fetcher, FetchError, FetchResult, PageTimeout
 from parsers.normalizer import NormalizationError, NormalizedOffer, Normalizer, RawOffer, SkipOffer
 from parsers.snapshots import SnapshotKind, SnapshotStore
 
@@ -69,6 +69,8 @@ class BaseParser(ABC):
     needs_browser: ClassVar[bool] = False
     # CSS selector of a product card: in browser mode the page is given time to render it.
     wait_selector: ClassVar[str | None] = None
+    # JavaScript expression, true when the rendered page is complete (browser mode).
+    ready_condition: ClassVar[str | None] = None
     # Stop the whole run after the first block instead of hammering the site.
     stop_on_block: ClassVar[bool] = True
 
@@ -206,7 +208,8 @@ class BaseParser(ABC):
     def fetch(self, url: str) -> str:
         """Download a page; raises FetchError or ParserBlocked."""
         self._last_result = None
-        result = self.fetcher.get(url, browser=self.needs_browser, wait_selector=self.wait_selector)
+        extra = {"ready_condition": self.ready_condition} if self.ready_condition else {}
+        result = self.fetcher.get(url, browser=self.needs_browser, wait_selector=self.wait_selector, **extra)
         if self.looks_rate_limited(result.status, result.html, result.url or ""):
             exc: FetchError = RateLimited(result.retry_after)
             self.snapshot("rate_limit", url, str(exc), result)
@@ -321,6 +324,11 @@ class BaseParser(ABC):
                     blocked = True
                     if self.stop_on_block:
                         break
+                    continue
+                except PageTimeout as exc:
+                    # The site was slow for a moment: try the page once more at the end of the run.
+                    if not retry_later(url, front=False):
+                        self._error(run, str(exc), url)
                     continue
                 except FetchError as exc:
                     self._error(run, str(exc), url)
