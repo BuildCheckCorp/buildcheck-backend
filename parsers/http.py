@@ -56,12 +56,21 @@ class Fetcher:
 
     - at most one request per `parser_delay_seconds` to the same host;
     - consults robots.txt when `parser_respect_robots` is on;
-    - `browser=True` renders the page in headless Chromium (for JS-driven sites);
+    - `browser=True` renders the page in Obscura (for JS-driven sites): the fetcher starts
+      it for the run (parsers/obscura.py) or connects to `cdp_url`, and installs the
+      playwright-stealth evasions (parsers/stealth.py) in the context;
     - a block is returned to the parser as-is and ends up in the error journal.
     """
 
-    def __init__(self, settings: Settings | None = None, sleep: Any = time.sleep) -> None:
+    def __init__(
+        self,
+        settings: Settings | None = None,
+        sleep: Any = time.sleep,
+        cdp_url: str | None = None,
+    ) -> None:
+        """`cdp_url`: an already running Obscura to use instead of starting one."""
         self.settings = settings or get_settings()
+        self.cdp_url = cdp_url or None
         self.user_agent = self.settings.parser_user_agent or DEFAULT_USER_AGENT
         self._sleep = sleep
         self._last_request: dict[str, float] = {}
@@ -73,6 +82,12 @@ class Fetcher:
         self._playwright: Any = None
         self._browser: Any = None
         self._context: Any = None
+        # False when the context is the CDP server's default one: it is not ours to close.
+        self._own_context = True
+        # Obscura started by this fetcher (no cdp_url); stopped in close().
+        self._obscura: Any = None
+        # Why Obscura could not be started: later pages fail at once instead of retrying.
+        self._obscura_error: str | None = None
 
     # ---- politeness ----
 
@@ -132,17 +147,26 @@ class Fetcher:
 
     # ---- fetching ----
 
-    def get(self, url: str, browser: bool = False, wait_selector: str | None = None) -> FetchResult:
+    def get(
+        self,
+        url: str,
+        browser: bool = False,
+        wait_selector: str | None = None,
+        expand_selector: str | None = None,
+    ) -> FetchResult:
         """Download a page.
 
         `wait_selector` (browser mode): CSS selector of the content the caller
         is after; the page is given time to render it before the HTML is taken.
+        `expand_selector` (browser mode): a button that loads the rest of that content
+        ("Все характеристики"); it is clicked and the page is given time to add more
+        `wait_selector` elements.
         """
         if not self.allowed_by_robots(url):
             raise RobotsDisallowed(f"robots.txt запрещает адрес {url}")
         self._throttle(urlsplit(url).netloc)
         if browser and self.settings.parser_use_browser:
-            return self._get_with_browser(url, wait_selector)
+            return self._get_with_browser(url, wait_selector, expand_selector)
         try:
             response = self._session.get(url, timeout=self.settings.parser_timeout_seconds)
         except requests.RequestException as exc:
@@ -157,7 +181,9 @@ class Fetcher:
             retry_after=parse_retry_after(response.headers.get("retry-after")),
         )
 
-    def _get_with_browser(self, url: str, wait_selector: str | None = None) -> FetchResult:
+    def _get_with_browser(
+        self, url: str, wait_selector: str | None = None, expand_selector: str | None = None
+    ) -> FetchResult:
         try:
             context = self._browser_context()
             page = context.new_page()
@@ -174,8 +200,16 @@ class Fetcher:
                         html=page.content(),
                         retry_after=parse_retry_after(headers.get("retry-after")),
                     )
-                self._let_page_render(page, wait_selector)
-                return FetchResult(url=page.url, status=status, html=page.content())
+                rendered = self._let_page_render(page, wait_selector)
+                if rendered and status in (401, 403):
+                    # The first answer was an anti-bot challenge (DNS: 401), its script passed
+                    # and the page went on to render the wanted content: that is a success.
+                    log.info("%s: HTTP %d challenge passed, content rendered", url, status)
+                    status = 200
+                if rendered and expand_selector and wait_selector:
+                    self._expand(page, expand_selector, wait_selector)
+                html = self._settled_content(page, wait_selector)
+                return FetchResult(url=page.url, status=status, html=html)
             finally:
                 page.close()
         except FetchError:
@@ -186,27 +220,78 @@ class Fetcher:
             ) from exc
 
     @staticmethod
-    def _let_page_render(page: Any, wait_selector: str | None) -> None:
-        """Wait for client-side rendering: the wanted content, then lazy-loaded rows."""
+    def _settled_content(page: Any, wait_selector: str | None, attempts: int = 3) -> str:
+        """page.content(), waiting out a navigation that is still going on: after its
+        challenge DNS sometimes reloads the page once more, and the HTML cannot be read
+        until the new document has loaded (and rendered the wanted content again)."""
+        for attempt in range(1, attempts + 1):
+            try:
+                return page.content()
+            except Exception as exc:  # noqa: BLE001 - Playwright raises many error types
+                if "navigating" not in str(exc) or attempt == attempts:
+                    raise
+                log.info("%s: page is still navigating, waiting (%d)", page.url, attempt)
+                page.wait_for_load_state("domcontentloaded", timeout=15_000)
+                if wait_selector:
+                    try:
+                        page.wait_for_selector(wait_selector, timeout=12_000, state="attached")
+                    except Exception:  # noqa: BLE001 - the caller judges an empty page
+                        pass
+        raise AssertionError("unreachable")
+
+    @staticmethod
+    def _expand(page: Any, expand_selector: str, wait_selector: str) -> bool:
+        """Click `expand_selector` and wait until more `wait_selector` elements appear.
+        False when there was no such button or nothing was added: the caller gets the
+        page as it is and decides whether the collapsed content is enough."""
+        try:
+            before = page.locator(wait_selector).count()
+            page.click(expand_selector, timeout=5000)
+            page.wait_for_function(
+                "([selector, count]) => document.querySelectorAll(selector).length > count",
+                arg=[wait_selector, before],
+                timeout=10_000,
+            )
+            page.wait_for_timeout(500)  # the rest of the batch
+            return True
+        except Exception as exc:  # noqa: BLE001 - Playwright raises many error types
+            log.warning("%s: content not expanded: %s", page.url, str(exc)[:200])
+            return False
+
+    @staticmethod
+    def _let_page_render(page: Any, wait_selector: str | None) -> bool:
+        """Wait for client-side rendering: the wanted content, then lazy-loaded rows.
+        True when `wait_selector` was given and appeared."""
+        found = False
         if wait_selector:
             try:
                 page.wait_for_selector(wait_selector, timeout=12_000, state="attached")
+                found = True
             except Exception:  # noqa: BLE001 - absent content is the parser's call (empty / blocked page)
                 page.wait_for_timeout(1000)
-                return
+                return False
         else:
             page.wait_for_timeout(4000)
         # Listings render further rows only when scrolled into view.
         for _ in range(6):
             page.mouse.wheel(0, 2500)
             page.wait_for_timeout(350)
+        return found
 
     def _browser_context(self) -> Any:
         if self._context is None:
             from playwright.sync_api import sync_playwright
 
+            cdp_url = self.cdp_url or self._start_obscura()
             self._playwright = sync_playwright().start()
-            self._browser = self._playwright.chromium.launch(headless=True)
+            try:
+                # Obscura speaks CDP, so Playwright talks to it as to a Chromium.
+                self._browser = self._playwright.chromium.connect_over_cdp(cdp_url, timeout=30_000)
+            except Exception:
+                # A started Playwright left behind would break every later page of the run.
+                self._playwright.stop()
+                self._playwright = None
+                raise
             options: dict[str, Any] = {
                 "locale": "ru-RU",
                 "timezone_id": "Europe/Moscow",
@@ -214,15 +299,45 @@ class Fetcher:
             }
             # The browser keeps its own User-Agent unless one is configured explicitly:
             # a string that contradicts the real engine version makes sites serve
-            # degraded pages (observed on Citilink).
+            # degraded pages (observed on Citilink with Chromium).
             if self.settings.parser_user_agent:
                 options["user_agent"] = self.settings.parser_user_agent
-            self._context = self._browser.new_context(**options)
+            try:
+                self._context = self._browser.new_context(**options)
+            except Exception:
+                # Some CDP servers expose only their default context.
+                if not self._browser.contexts:
+                    raise
+                log.info("CDP server %s: new context refused, using the default one", cdp_url)
+                self._context = self._browser.contexts[0]
+                self._own_context = False
+            from parsers.stealth import apply_stealth, build_stealth
+
+            apply_stealth(self._context, build_stealth(user_agent=self.settings.parser_user_agent or None))
         return self._context
+
+    def _start_obscura(self) -> str:
+        """CDP URL of the Obscura started for this run; FetchError if it cannot run."""
+        if self._obscura_error:
+            raise FetchError(self._obscura_error)
+        if self._obscura is None:
+            from parsers.obscura import ObscuraError, ObscuraServer
+
+            server = ObscuraServer(
+                self.settings.parser_obscura_path, user_agent=self.settings.parser_user_agent or None
+            )
+            try:
+                server.start()
+            except ObscuraError as exc:
+                self._obscura_error = f"браузер Obscura не запущен: {exc}"
+                raise FetchError(self._obscura_error) from exc
+            self._obscura = server
+        return self._obscura.url
 
     def close(self) -> None:
         for resource, method in (
-            (self._context, "close"),
+            (self._context if self._own_context else None, "close"),
+            # For connect_over_cdp this only disconnects: the external browser keeps running.
             (self._browser, "close"),
             (self._playwright, "stop"),
         ):
@@ -232,4 +347,9 @@ class Fetcher:
                 except Exception:  # noqa: BLE001
                     log.debug("failed to close %r", resource, exc_info=True)
         self._context = self._browser = self._playwright = None
+        self._own_context = True
+        if self._obscura is not None:
+            self._obscura.stop()
+            self._obscura = None
+        self._obscura_error = None
         self._session.close()

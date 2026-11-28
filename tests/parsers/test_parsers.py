@@ -295,6 +295,118 @@ def test_dns_parse_listing(db) -> None:
     assert parse_price(offers[4].price) is None
 
 
+def test_dns_searches_each_component_unless_robots_are_respected(db, make_component) -> None:
+    make_component("cpu", brand="AMD", model="Ryzen 7 9800X3D BOX", mpn="100-100001084WOF", prices={})
+    urls = DnsParser(db, fetcher=FakeFetcher(), settings=Settings(parser_respect_robots=False)).start_urls()
+    assert urls == ["https://www.dns-shop.ru/search/?q=AMD%20Ryzen%207%209800X3D"]
+    # robots.txt of DNS disallows /search/: obeying it means walking the categories
+    polite = DnsParser(db, fetcher=FakeFetcher(), settings=Settings(parser_respect_robots=True))
+    assert polite.start_urls() == polite.category_urls() and "/catalog/" in polite.start_urls()[0]
+
+
+def _dns_sold_out_card(slug: str, title: str) -> str:
+    """Real markup of a DNS card shown as "Нет в наличии" (no price, analogs link)."""
+    return (
+        '<div class="catalog-product ui-button-widget">'
+        f'<a class="catalog-product__name ui-link" href="/product/analog/ff02/{slug}/">'
+        f"<span>{title}</span></a>"
+        '<div class="product-buy product-buy_one-line catalog-product__buy">'
+        '<div class="product-buy__price-wrap product-buy__price-wrap_not-avail">Нет в наличии</div>'
+        "</div></div>"
+    )
+
+
+def test_dns_sold_out_card_marks_real_price_out_of_stock(db, make_component) -> None:
+    real = make_component(
+        "cpu", brand="AMD", model="Ryzen 5 5600GT BOX", mpn="100-100001488BOX", prices={"dns": 15000}
+    )
+    demo = make_component(
+        "cpu",
+        brand="AMD",
+        model="Ryzen 5 5600X BOX",
+        mpn="100-100000065BOX",
+        prices={"dns": 13000},
+        demo=True,
+    )
+    cards = [
+        _dns_sold_out_card("processor-amd-ryzen-5-5600gt-box", "Процессор AMD Ryzen 5 5600GT BOX"),
+        _dns_sold_out_card("processor-amd-ryzen-5-5600x-box", "Процессор AMD Ryzen 5 5600X BOX"),
+    ]
+    html = "<div>" + "".join(cards) + "</div>"
+    run = DnsParser(db, fetcher=FakeFetcher(default=page(html))).run()
+
+    assert run.errors_count == 0, "a sold-out card is not a broken card"
+    db.expire_all()
+    offers = {o.component_id: o for o in db.scalars(select(Offer).where(Offer.store == "dns"))}
+    assert offers[real.id].in_stock is False and offers[real.id].price == Decimal("15000.00")
+    # a demo price is left alone: it must not become a "real" out-of-stock price
+    assert offers[demo.id].is_demo is True and offers[demo.id].in_stock is True
+
+
+def _dns_card(slug: str, name: str, specs: str, price: str) -> str:
+    """Real DNS card markup (2026-11-27): the part number is in the link text,
+    the spec list in .catalog-product__short-specs."""
+    return (
+        '<div class="catalog-product ui-button-widget">'
+        f'<a class="catalog-product__name ui-link ui-link_black" href="/product/ff03/{slug}/">'
+        f'{name} <span class="catalog-product__short-specs">[{specs}]</span></a>'
+        '<div class="product-buy product-buy_one-line catalog-product__buy">'
+        f'<div class="product-buy__price-wrap"><div class="product-buy__price">{price}</div></div>'
+        "</div></div>"
+    )
+
+
+def test_dns_keeps_part_number_from_the_name(db, make_component) -> None:
+    """Seen live: the part number was cut off with the specs, so no SSD or GPU matched."""
+    ssd = make_component("storage", brand="Samsung", model="990 PRO 1TB", mpn="MZ-V9P1T0BW")
+    ventus = "GeForce RTX 4060 VENTUS 2X"
+    gpu = make_component("gpu", brand="MSI", model=f"{ventus} BLACK 8G OC", mpn="RTX 4060 VENTUS 2X BLACK 8G")
+    ssd_name = "1000 ГБ M.2 NVMe накопитель Samsung 990 PRO"
+    ssd_specs = "PCIe 4.0 x4, чтение - 7450 Мбайт/сек, TBW - 600 ТБ"
+    gpu_specs = "PCIe 4.0, GPU 1830 МГц, 8 ГБ GDDR6, 128 бит"
+    cards = [
+        _dns_card("ssd-1", f"{ssd_name} [MZ-V9P1T0BW]", ssd_specs, "25 999 ₽"),
+        _dns_card("ssd-2", f"{ssd_name} [MZ-V9P1T0CW]", ssd_specs, "26 199 ₽"),
+        _dns_card("gpu-1", f"Видеокарта MSI {ventus} BLACK OC [{ventus} BLACK 8G OC]", gpu_specs, "31 999 ₽"),
+        _dns_card("gpu-2", f"Видеокарта MSI {ventus} WHITE OC [{ventus} WHITE 8G OC]", gpu_specs, "29 999 ₽"),
+    ]
+    parser = DnsParser(db, fetcher=FakeFetcher())
+    offers = parser.parse("<div>" + "".join(cards) + "</div>", "u")
+    assert offers[0].title == f"{ssd_name} [MZ-V9P1T0BW]"
+    assert "PCIe" not in offers[0].title
+    find = parser.normalizer.find_component
+    matched = {o.url.split("/")[-2]: find(None, None, None, o.title) for o in offers}
+    assert matched["ssd-1"] == (ssd.id, "mpn")
+    assert matched["ssd-2"] is None, "MZ-V9P1T0CW is another product (with a heatsink)"
+    assert matched["gpu-1"] == (gpu.id, "model")
+    assert matched["gpu-2"] is None, "the WHITE card is not the BLACK one"
+
+
+def test_dns_search_does_not_paginate(db) -> None:
+    parser = DnsParser(db, fetcher=FakeFetcher())
+    html = fixture("dns/catalog_processory.html")
+    assert parser.next_page_url(html, "https://www.dns-shop.ru/search/?q=AMD") is None
+    listing = "https://www.dns-shop.ru/catalog/x/processory/"
+    assert parser.next_page_url(html, listing).endswith("?page=2")
+    assert parser.next_page_url(html, listing + "?page=2") is None  # 2 pages
+
+
+def test_dns_skips_cards_still_loading_after_infinite_scroll(db) -> None:
+    """Real markup: a card appended by scrolling has an empty buy placeholder until its
+    price arrives. It belongs to the next page and must not be reported as priceless."""
+    loading = (
+        '<div class="catalog-product ui-button-widget">'
+        '<a class="catalog-product__name ui-link" href="/product/ff01/blok-pitania-x/">'
+        "<span>Блок питания X [550 Вт]</span></a>"
+        '<span id="as-6X80bK" class="catalog-product__buy product-buy"></span></div>'
+    )
+    html = fixture("dns/catalog_processory.html").replace(
+        '<div class="pagination-widget">', loading + '<div class="pagination-widget">'
+    )
+    offers = DnsParser(db, fetcher=FakeFetcher()).parse(html, "u")
+    assert len(offers) == 5 and all("blok-pitania-x" not in o.url for o in offers)
+
+
 def test_dns_run_partial_with_journal(db, make_component) -> None:
     cpu = make_component("cpu", brand="AMD", model="Ryzen 5 7600X", mpn="100-100000593WOF", prices={"dns": 1})
     x3d = make_component("cpu", brand="AMD", model="Ryzen 7 9800X3D", mpn="100-100001084WOF", prices={})

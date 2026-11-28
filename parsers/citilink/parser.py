@@ -14,7 +14,9 @@ from urllib.parse import quote, urljoin
 from bs4 import BeautifulSoup, Tag
 
 from parsers.base import BaseParser
-from parsers.normalizer import RawOffer
+from parsers.normalizer import RawOffer, search_query
+
+__all__ = ["CitilinkParser", "search_query", "search_url", "split_title"]
 
 BASE_URL = "https://www.citilink.ru"
 
@@ -46,18 +48,6 @@ def split_title(title: str) -> tuple[str, str | None]:
 
 def search_url(text: str) -> str:
     return f"{BASE_URL}/search/?text={quote(text)}"
-
-
-_PACKAGING = re.compile(r"\b(box|oem|tray|ret|retail|wof)\b", re.IGNORECASE)
-
-
-def search_query(brand: str, model: str) -> str:
-    """Text to type into the store search: words that narrow the result the wrong
-    way (packaging, years and standards in brackets) are left out. The match
-    itself still checks the full model, packaging included."""
-    text = re.sub(r"\([^)]*\)", " ", f"{brand} {model}")
-    text = _PACKAGING.sub(" ", text)
-    return " ".join(text.split())
 
 
 class CitilinkParser(BaseParser):

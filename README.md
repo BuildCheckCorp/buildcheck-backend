@@ -95,7 +95,9 @@ Environment variables (see `.env.example`):
 | `PARSER_DELAY_SECONDS` | 3 | pause between requests to one site |
 | `PARSER_TIMEOUT_SECONDS` | 20 | page load timeout |
 | `PARSER_MAX_PAGES_PER_RUN` | 100 | page budget of one store update |
-| `PARSER_USE_BROWSER` | `true` | render pages in headless Chromium |
+| `PARSER_USE_BROWSER` | `true` | render JS-driven stores in Obscura (with stealth evasions); off = plain HTTP |
+| `PARSER_OBSCURA_PATH` | `obscura` | Obscura binary the parser starts for each run (shipped in the image) |
+| `PARSER_CDP_URL` | empty | connect to an already running Obscura instead of starting one |
 | `PARSER_USER_AGENT` | empty | User-Agent override |
 | `PARSER_SCHEDULE_HOUR` / `_MINUTE` / `PARSER_TIMEZONE` | 4 / 0 / Europe/Moscow | daily update |
 

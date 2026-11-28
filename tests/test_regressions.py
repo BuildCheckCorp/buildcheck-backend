@@ -282,6 +282,31 @@ def test_two_word_models_match_with_a_model_code_and_known_kind(db, make_compone
     assert normalizer.find_component(None, None, None, "Блок питания DeepCool PF450D, 450Вт") is None
 
 
+def test_bracketed_part_number_and_wifi_tell_products_apart(db, make_component) -> None:
+    """Seen live on DNS (2026-11-27): model words alone matched three wrong products."""
+    from parsers.normalizer import Normalizer
+
+    ak400 = make_component("cooler", brand="DeepCool", model="AK400", mpn="R-AK400-BKNNMN-G-1")
+    freezer = make_component("cooler", brand="Arctic", model="Freezer 36 Black", mpn="ACFRE00123A")
+    board = make_component("motherboard", brand="MSI", model="MAG B550 TOMAHAWK", mpn="MAG B550 TOMAHAWK")
+
+    def match(title: str):
+        return Normalizer(db).find_component(None, None, None, title)
+
+    cooler = "Кулер для процессора"
+    assert match(f"{cooler} DeepCool AK400 ZERO DARK [R-AK400-BKNNMN-G-2] черный") is None
+    assert match(f"{cooler} DeepCool AK400 [R-AK400-BKNNMN-G-1] черный") == (ak400.id, "mpn")
+    assert match(f"{cooler} Arctic Freezer 36 S Black [ACFRE00196A]") is None
+    assert match(f"{cooler} Arctic Freezer 36 Black") == (freezer.id, "model")
+    assert match("Материнская плата MSI MAG B550 TOMAHAWK WIFI") is None
+    assert match("Материнская плата MSI MAG B550 TOMAHAWK") == (board.id, "model")
+    # a spec list in brackets is not a part number
+    assert match("Материнская плата MSI MAG B550 TOMAHAWK [AM4, AMD B550, 4xDDR4-3200 МГц, ATX]") == (
+        board.id,
+        "model",
+    )
+
+
 class _ThrottlingFetcher:
     """Answers 429 to the first request of a page, then serves it; records pauses."""
 

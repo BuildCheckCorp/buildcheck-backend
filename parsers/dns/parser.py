@@ -1,17 +1,26 @@
-"""DNS (dns-shop.ru) listing parser.
+"""DNS (dns-shop.ru) parser.
+
+One search per catalogue component ("brand model"), stalest prices first: the site
+redirects /search/?q= to the matching category filtered by the query, with the usual
+product cards. Category listings hold only a few catalogue models on their first
+pages. robots.txt of DNS disallows /search/, so with PARSER_RESPECT_ROBOTS=true the
+parser walks the category listings instead.
 
 Card parsing lives in parsers/dns/listing.py (shared with the host-side
 collector, scripts/dns_collect.py).
 
-The site answers 401/403 to headless browsers from the server; the parser does
-not try to get around it - the run is recorded as failed and the last saved
-prices stay in place. Real DNS prices are collected on the owner's computer with
-scripts/dns_collect.py (a visible, ordinary browser window) and loaded through
-the price import (parsers/feed.py).
+The site answers 401 with an anti-bot challenge; Obscura with the playwright-stealth
+evasions (parsers/stealth.py) passes it and the listing renders (the fetcher then
+reports the page as 200). If the site still blocks, the run is recorded as failed and
+the last saved prices stay in place; then prices are collected on the owner's computer
+with scripts/dns_collect.py and loaded through the price import (parsers/feed.py).
 """
 
 from __future__ import annotations
 
+from sqlalchemy import select
+
+from app.models import Offer
 from parsers.base import BaseParser
 from parsers.dns.listing import (
     BASE_URL,
@@ -21,8 +30,9 @@ from parsers.dns.listing import (
     page_number,
     page_url,
     parse_cards,
+    search_url,
 )
-from parsers.normalizer import RawOffer
+from parsers.normalizer import NormalizedOffer, RawOffer, SkipOffer, search_query
 
 __all__ = ["DnsParser", "clean_title"]
 
@@ -35,17 +45,60 @@ class DnsParser(BaseParser):
     pages_per_category = 2
 
     def start_urls(self) -> list[str]:
+        if self.settings.parser_respect_robots:
+            return self.category_urls()
+        return [search_url(search_query(c.brand, c.model)) for c in self.stale_components()]
+
+    def category_urls(self) -> list[str]:
         return [BASE_URL + path for path in CATEGORY_PATHS]
 
     def parse(self, html: str, url: str) -> list[RawOffer]:
-        return [
-            RawOffer(
-                store=self.store, url=card.url, title=card.title, price=card.price, in_stock=card.in_stock
+        offers = []
+        for card in parse_cards(html):
+            if card.sold_out:
+                self._sold_out_urls.add(card.url)
+            offers.append(
+                RawOffer(
+                    store=self.store, url=card.url, title=card.title, price=card.price, in_stock=card.in_stock
+                )
             )
-            for card in parse_cards(html)
-        ]
+        return offers
+
+    @property
+    def _sold_out_urls(self) -> set[str]:
+        if not hasattr(self, "_sold_out"):
+            self._sold_out: set[str] = set()
+        return self._sold_out
+
+    def normalize(self, raw: RawOffer) -> NormalizedOffer:
+        """A card DNS shows as "Нет в наличии" has no price. It is not a broken card:
+        a catalogue part with a real DNS price saved earlier keeps that price and is
+        marked out of stock (a demo price is never turned into a real one); anything
+        else is skipped."""
+        if raw.url not in self._sold_out_urls:
+            return super().normalize(raw)
+        match = self.normalizer.find_component(raw.mpn, raw.brand, raw.model, raw.title)
+        if match is None:
+            raise SkipOffer(f"товара нет в каталоге: {raw.title}")
+        component_id, matched_by = match
+        known = self.db.scalar(
+            select(Offer).where(Offer.component_id == component_id, Offer.store == self.store)
+        )
+        if known is None or known.is_demo:
+            raise SkipOffer("товара нет в наличии")
+        return NormalizedOffer(
+            store=self.store,
+            url=known.url,
+            component_id=component_id,
+            price=known.price,
+            in_stock=False,
+            seller=known.seller,
+            matched_by=matched_by,
+        )
 
     def next_page_url(self, html: str, url: str) -> str | None:
+        if "/search/" in url:
+            return None  # the first page of a search holds the model if DNS sells it
         current = page_number(url)
         if current >= self.pages_per_category or not parse_cards(html):
             return None

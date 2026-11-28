@@ -23,7 +23,7 @@ services:
       context: .
       args:
         INSTALL_DEV: "1"
-        INSTALL_BROWSER: "0"
+        INSTALL_OBSCURA: "0"
     image: buildcheck-backend:test
     depends_on:
       postgres:

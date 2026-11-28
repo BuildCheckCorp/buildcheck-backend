@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from urllib.parse import urljoin
+from urllib.parse import quote, urljoin
 
 from bs4 import BeautifulSoup, Tag
 
@@ -39,6 +39,7 @@ CARD_SELECTOR = "div.catalog-product"
 _SPECS_IN_BRACKETS = re.compile(r"\s*\[[^\[\]]*\]\s*$")
 _UNAVAILABLE = ("нет в наличии", "товара нет", "снят с продажи", "ожидается")
 _PAGE_PARAM = re.compile(r"[?&]page=(\d+)")
+_BRACKET_GROUP = re.compile(r"\[([^\[\]]+)\]")
 
 
 @dataclass
@@ -48,6 +49,8 @@ class DnsCard:
     price: str | None
     in_stock: bool
     code: str | None = None
+    # DNS shows "Нет в наличии" instead of a price (the link then leads to the analogs page).
+    sold_out: bool = False
 
 
 def clean_title(title: str) -> str:
@@ -64,6 +67,12 @@ def _parse_card(node: Tag) -> DnsCard | None:
     link = node.select_one("a.catalog-product__name")
     if not link or not link.get("href"):
         return None
+    buy = node.select_one(".catalog-product__buy")
+    if buy is not None and not buy.get_text(strip=True) and not buy.find(True):
+        # Cards appended by infinite scroll get an empty buy placeholder; their price
+        # arrives a moment later. Such a card is the start of the next page (?page=N+1),
+        # which is fetched on its own: skip it instead of reporting "no price".
+        return None
     for specs in link.select(".catalog-product__short-specs"):
         specs.extract()
     price_text = None
@@ -74,13 +83,30 @@ def _parse_card(node: Tag) -> DnsCard | None:
         price_text = price_node.get_text(" ", strip=True) or None
     availability = (node.select_one(".order-avail-wrap") or node).get_text(" ", strip=True).lower()
     in_stock = price_text is not None and not any(marker in availability for marker in _UNAVAILABLE)
+    sold_out = price_node is None and node.select_one(".product-buy__price-wrap_not-avail") is not None
+    # DNS names end with "[part number]" before the spec list ("Samsung 990 PRO [MZ-V9P1T0BW]
+    # [PCIe 4.0 x4, ...]", the spec list sits in .catalog-product__short-specs). clean_title()
+    # drops a trailing bracket, so the first bracket without commas (the part number, or the
+    # full model name "[GeForce RTX 4060 VENTUS 2X WHITE 8G OC]") is put back: it is what
+    # tells "990 PRO 1TB" from "990 PRO 2TB" and a model from its variants.
+    name = link.get_text(" ", strip=True)
+    title = clean_title(name)
+    model_ref = next((g.strip() for g in _BRACKET_GROUP.findall(name) if g.strip() and "," not in g), None)
+    if model_ref and f"[{model_ref}]" not in title:
+        title = f"{title} [{model_ref}]"
     return DnsCard(
         url=urljoin(BASE_URL, link["href"]),
-        title=clean_title(link.get_text(" ", strip=True)),
+        title=title,
         price=price_text,
         in_stock=in_stock,
         code=node.get("data-code") or None,
+        sold_out=sold_out,
     )
+
+
+def search_url(text: str) -> str:
+    """DNS search; the site redirects it to the matching category filtered by `q`."""
+    return f"{BASE_URL}/search/?q={quote(text)}"
 
 
 def page_url(url: str, number: int) -> str:

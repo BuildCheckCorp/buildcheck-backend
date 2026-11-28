@@ -57,7 +57,7 @@ class RateLimited(FetchError):
 class BaseParser(ABC):
     store: ClassVar[str]
     title: ClassVar[str]
-    # Render pages in headless Chromium instead of plain HTTP.
+    # Render pages in Obscura (with stealth evasions) instead of plain HTTP.
     needs_browser: ClassVar[bool] = False
     # CSS selector of a product card: in browser mode the page is given time to render it.
     wait_selector: ClassVar[str | None] = None
@@ -73,7 +73,7 @@ class BaseParser(ABC):
     ) -> None:
         self.db = db
         self.settings = settings or get_settings()
-        self.fetcher = fetcher or Fetcher(self.settings)
+        self.fetcher = fetcher or Fetcher(self.settings, cdp_url=self.settings.parser_cdp_url or None)
         self.normalizer = normalizer or Normalizer(db)
 
     # ---- store-specific part ----

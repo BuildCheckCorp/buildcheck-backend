@@ -32,7 +32,7 @@ class Settings(BaseSettings):
     seed_on_start: bool = True
 
     # Parsers
-    # Empty = the default of the HTTP client / the bundled Chromium.
+    # Empty = the default of the HTTP client / of Obscura.
     parser_user_agent: str = ""
     # Off by default: Ozon serves even robots.txt through its anti-bot page, so honouring it
     # closes the whole site. Set PARSER_RESPECT_ROBOTS=true to obey robots.txt again.
@@ -41,7 +41,13 @@ class Settings(BaseSettings):
     parser_timeout_seconds: float = 20.0
     # Upper bound of pages one store run may request.
     parser_max_pages_per_run: int = 100
+    # Render JS-driven stores (DNS, Citilink) in a browser; off = plain HTTP only.
     parser_use_browser: bool = True
+    # The browser is Obscura: the parser starts it for each run (PARSER_OBSCURA_PATH: name in
+    # PATH or a file; the Docker image ships it) and stops it afterwards. PARSER_CDP_URL set:
+    # connect to that already running Obscura instead.
+    parser_cdp_url: str = ""
+    parser_obscura_path: str = "obscura"
     parser_schedule_hour: int = 4
     parser_schedule_minute: int = 0
     parser_timezone: str = "Europe/Moscow"

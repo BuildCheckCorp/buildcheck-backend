@@ -11,6 +11,18 @@ from sqlalchemy.orm import Session
 
 from app.models import Component
 
+_PACKAGING = re.compile(r"\b(box|oem|tray|ret|retail|wof)\b", re.IGNORECASE)
+
+
+def search_query(brand: str, model: str) -> str:
+    """Text to type into a store search (Citilink, DNS): words that narrow the result
+    the wrong way (packaging, years and standards in brackets) are left out. The match
+    itself still checks the full model, packaging included."""
+    text = re.sub(r"\([^)]*\)", " ", f"{brand} {model}")
+    text = _PACKAGING.sub(" ", text)
+    return " ".join(text.split())
+
+
 _MPN_STRIP = re.compile(r"[\s\-_/.,\\]+")
 _NON_ALNUM = re.compile(r"[^0-9a-zа-яё]+", re.IGNORECASE)
 _PRICE_JUNK = re.compile(r"[^\d.,]")
@@ -62,7 +74,15 @@ _VARIANT_MARKERS = {
     "f",
     "kf",
     "ks",
+    # "MAG B550 TOMAHAWK" and "MAG B550 TOMAHAWK WIFI" are different boards.
+    "wifi",
 }
+
+# A part number in square brackets inside a store title (DNS: "AK400 ZERO DARK
+# [R-AK400-BKNNMN-G-2] черный"). Spec lists in brackets have spaces and commas and do not match.
+_BRACKETED_CODE = re.compile(r"\[([A-Za-z0-9][A-Za-z0-9\-_/.]{4,})\]")
+# A catalogue MPN that is a real part number, not just the model name repeated.
+_PART_NUMBER = re.compile(r"(?=.*\d)(?=.*[A-Z])[A-Z0-9]{6,}")
 
 
 OTHER_PRODUCT = "other"
@@ -252,17 +272,44 @@ class Normalizer:
                 if candidate in known:
                     return known[candidate], "mpn"
         store_text = f"{brand or ''} {model or ''} {title}"
+        # The title names its own part number and it is not ours: by model words alone
+        # "AK400" would match "AK400 ZERO DARK [R-AK400-BKNNMN-G-2]", a different product.
+        codes = {normalize_mpn(code) for code in _BRACKETED_CODE.findall(title)}
         index = self._model_index()
         for key in (model_key(brand, model), model_key(None, title)):
-            if key and key in index and self._same_packaging(index[key], store_text):
+            if (
+                key
+                and key in index
+                and self._same_packaging(index[key], store_text)
+                and self._same_part(index[key], codes)
+            ):
                 return index[key], "model"
         # Fallback: every token of a catalogue "brand model" occurs in the store title.
-        best = self._match_by_tokens(store_text)
+        best = self._match_by_tokens(store_text, codes)
         if best is not None:
             return best, "model"
         return None
 
-    def _match_by_tokens(self, text: str) -> int | None:
+    def _same_part(self, component_id: int, codes: set[str]) -> bool:
+        """False when the store title names a part number and the component has a
+        different real one; a component whose MPN is just its model name passes."""
+        part = self._part_number_index().get(component_id)
+        return not codes or part is None or part in codes
+
+    def _part_number_index(self) -> dict[int, str]:
+        if not hasattr(self, "_part_numbers"):
+            rows = self.db.execute(
+                select(Component.id, Component.brand, Component.model, Component.mpn_normalized)
+            ).all()
+            self._part_numbers = {
+                r.id: r.mpn_normalized
+                for r in rows
+                if _PART_NUMBER.fullmatch(r.mpn_normalized or "")
+                and r.mpn_normalized not in (normalize_mpn(r.model), normalize_mpn(f"{r.brand} {r.model}"))
+            }
+        return self._part_numbers
+
+    def _match_by_tokens(self, text: str, codes: set[str] | frozenset[str] = frozenset()) -> int | None:
         """Most specific catalogue model whose tokens are all present in `text`.
 
         Rejected when the title carries a variant marker the catalogue model
@@ -293,6 +340,8 @@ class Normalizer:
             if markers - tokens:
                 continue
             if not self._same_packaging(component_id, text):
+                continue
+            if not self._same_part(component_id, codes):
                 continue
             matches.append((len(tokens), component_id))
         if not matches:
