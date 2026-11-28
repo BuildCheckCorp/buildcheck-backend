@@ -60,13 +60,28 @@ def search_url(text: str) -> str:
     return f"{BASE_URL}/catalog?search={quote(text)}"
 
 
-def products(html: str) -> list[dict[str, Any]]:
-    """Product records of a listing / search page; ValueError when the page has no state."""
+def _listing_groups(html: str) -> dict[str, Any]:
     match = _NEXT_DATA.search(html)
     if not match:
         raise ValueError("на странице нет данных __NEXT_DATA__ (изменилась вёрстка Регарда?)")
     state = json.loads(match.group(1)).get("props", {}).get("initialState", {})
-    groups = (state.get("listing") or {}).get("data") or {}
+    return (state.get("listing") or {}).get("data") or {}
+
+
+def found_nothing(html: str) -> bool:
+    """The search answered "Ничего не найдено": every result group reports 0 records.
+    (Seen live 2026-11-28: Regard no longer shows "similar" products for every miss.)"""
+    try:
+        groups = _listing_groups(html)
+    except ValueError:
+        return False
+    counts = [(g or {}).get("recordsFiltered") for g in groups.values()]
+    return bool(counts) and all(c == 0 for c in counts)
+
+
+def products(html: str) -> list[dict[str, Any]]:
+    """Product records of a listing / search page; ValueError when the page has no state."""
+    groups = _listing_groups(html)
     found: list[dict[str, Any]] = []
     seen: set[Any] = set()
     for group in groups.values():
@@ -90,6 +105,9 @@ class RegardParser(BaseParser):
     def empty_page_is_error(self, url: str) -> bool:
         # A search for a model the store does not sell is not a layout problem.
         return "search=" not in url
+
+    def found_nothing(self, html: str, url: str) -> bool:
+        return found_nothing(html)
 
     def normalize(self, raw: RawOffer) -> NormalizedOffer:
         """A product Regard lists without a price is archived (no longer sold). It is not a

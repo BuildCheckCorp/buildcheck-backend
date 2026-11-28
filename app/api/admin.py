@@ -1,11 +1,14 @@
 from __future__ import annotations
 
+from dataclasses import asdict
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
 from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import FileResponse
 
 from app.api.deps import DbDep, require_admin
+from app.config import get_settings
 from app.schemas.admin import (
     ParserRunDetail,
     ParserRunOut,
@@ -14,11 +17,13 @@ from app.schemas.admin import (
     RuleUpdateIn,
     RunRequestIn,
     RunStatus,
+    SnapshotOut,
     StoreStatus,
 )
 from app.schemas.catalog import StoreCode
 from app.services.admin import AdminService
 from parsers.feed import MAX_FILE_BYTES, FeedImporter
+from parsers.snapshots import KIND_LABELS, Snapshot, SnapshotStore
 
 router = APIRouter(prefix="/admin", tags=["admin"], dependencies=[Depends(require_admin)])
 
@@ -89,6 +94,54 @@ def list_parser_runs(
 def get_parser_run(run_id: int, admin: AdminDep) -> ParserRunDetail:
     """A run with its error log."""
     return ParserRunDetail.model_validate(admin.get_run(run_id))
+
+
+def get_snapshot_store() -> SnapshotStore | None:
+    return SnapshotStore.from_settings(get_settings())
+
+
+SnapshotsDep = Annotated[SnapshotStore | None, Depends(get_snapshot_store)]
+
+
+def _snapshot_out(s: Snapshot) -> SnapshotOut:
+    return SnapshotOut(**asdict(s), kind_label=KIND_LABELS.get(s.kind, s.kind))
+
+
+@router.get("/parsers/snapshots", response_model=list[SnapshotOut])
+def list_snapshots(snapshots: SnapshotsDep) -> list[SnapshotOut]:
+    """Unexpected store responses (429, captcha, anti-bot page, HTTP error, unparsable page),
+    the most recently seen first. The same problem is saved once; `count` says how often it
+    occurred. Empty when snapshots are turned off (PARSER_SNAPSHOT_DIR)."""
+    if snapshots is None:
+        return []
+    return [_snapshot_out(s) for s in snapshots.list()]
+
+
+@router.get(
+    "/parsers/snapshots/{snapshot_id}/html",
+    response_class=FileResponse,
+    responses={200: {"content": {"text/html": {}}, "description": "The page as the store sent it"}},
+)
+def download_snapshot(snapshot_id: str, snapshots: SnapshotsDep) -> FileResponse:
+    """The saved page, as a file to download (never rendered on this site)."""
+    snapshot = snapshots.get(snapshot_id) if snapshots else None
+    if snapshots is None or snapshot is None or not snapshots.html_path(snapshot.id).is_file():
+        raise HTTPException(status_code=404, detail="Снимок не найден")
+    stamp = snapshot.first_seen[:19].replace(":", "-").replace("T", "_")
+    return FileResponse(
+        snapshots.html_path(snapshot.id),
+        media_type="text/html; charset=utf-8",
+        filename=f"{snapshot.store}-{snapshot.kind}-{snapshot.status or 'na'}-{stamp}.html",
+        # The page comes from a third-party site: no scripts on our origin even if opened.
+        headers={"Content-Security-Policy": "sandbox", "X-Content-Type-Options": "nosniff"},
+    )
+
+
+@router.delete("/parsers/snapshots/{snapshot_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_snapshot(snapshot_id: str, snapshots: SnapshotsDep) -> None:
+    """Delete a snapshot; the next occurrence of the same problem is saved again."""
+    if snapshots is None or not snapshots.delete(snapshot_id):
+        raise HTTPException(status_code=404, detail="Снимок не найден")
 
 
 @router.get("/rules", response_model=list[RuleOut])

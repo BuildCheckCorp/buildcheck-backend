@@ -66,6 +66,7 @@ from parsers.dns.specs import (
 )
 from parsers.http import Fetcher, FetchError
 from parsers.normalizer import Normalizer, model_key, normalize_mpn, parse_price
+from parsers.snapshots import SnapshotStore
 
 log = logging.getLogger("parsers.dns.catalog_import")
 
@@ -151,8 +152,12 @@ class CatalogCollector:
         limit: int = 0,
         known_urls: set[str] | frozenset[str] = frozenset(),
         refresh: bool = False,
+        snapshots: SnapshotStore | None = None,
+        run_id: int | None = None,
     ) -> None:
         self.fetcher = fetcher
+        self.snapshots = snapshots
+        self.run_id = run_id
         self.file = file
         self.pages = pages  # 0 = until the listing ends
         self.limit = limit  # 0 = no limit on new products
@@ -262,6 +267,17 @@ class CatalogCollector:
                     url, browser=True, wait_selector=wait_selector, expand_selector=expand_selector
                 )
                 if result.status >= 400:
+                    if self.snapshots is not None:
+                        self.snapshots.record(
+                            store="dns",
+                            kind="rate_limit" if result.status == 429 else "http_error",
+                            url=url,
+                            html=result.html,
+                            status=result.status,
+                            final_url=result.url or url,
+                            message=f"импорт каталога: HTTP {result.status} (попытка {attempt})",
+                            run_id=self.run_id,
+                        )
                     raise FetchError(f"HTTP {result.status}")
             except FetchError as exc:
                 log.warning("%s: %s (attempt %d)", url, exc, attempt)
@@ -361,7 +377,12 @@ def run_catalog_import(
     fetcher = Fetcher(settings, cdp_url=settings.parser_cdp_url or None)
     try:
         collected = CatalogCollector(
-            fetcher, file, settings.catalog_import_pages, known_urls=known_urls
+            fetcher,
+            file,
+            settings.catalog_import_pages,
+            known_urls=known_urls,
+            snapshots=SnapshotStore.from_settings(settings),
+            run_id=run.id,
         ).run()
     finally:
         fetcher.close()

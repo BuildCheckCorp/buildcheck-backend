@@ -19,8 +19,9 @@ from sqlalchemy.orm import Session
 
 from app.config import Settings, get_settings
 from app.models import Component, Offer, ParserError, ParserRun
-from parsers.http import DEFAULT_RATE_LIMIT_PAUSE, Fetcher, FetchError
+from parsers.http import DEFAULT_RATE_LIMIT_PAUSE, Fetcher, FetchError, FetchResult
 from parsers.normalizer import NormalizationError, NormalizedOffer, Normalizer, RawOffer, SkipOffer
+from parsers.snapshots import SnapshotKind, SnapshotStore
 
 log = logging.getLogger("parsers")
 
@@ -73,11 +74,16 @@ class BaseParser(ABC):
         fetcher: Fetcher | None = None,
         normalizer: Normalizer | None = None,
         settings: Settings | None = None,
+        snapshots: SnapshotStore | None = None,
     ) -> None:
         self.db = db
         self.settings = settings or get_settings()
         self.fetcher = fetcher or Fetcher(self.settings, cdp_url=self.settings.parser_cdp_url or None)
         self.normalizer = normalizer or Normalizer(db)
+        self.snapshots = snapshots if snapshots is not None else SnapshotStore.from_settings(self.settings)
+        self._run_id: int | None = None
+        # The last page fetched (for a snapshot when it then fails to parse).
+        self._last_result: FetchResult | None = None
 
     # ---- store-specific part ----
 
@@ -104,6 +110,11 @@ class BaseParser(ABC):
         """URL of the next listing page, if the parser wants to follow pagination."""
         return None
 
+    def found_nothing(self, html: str, url: str) -> bool:
+        """The store says outright that the search has no results ("Ничего не найдено"):
+        a definite answer, not a throttled page, so it is neither retried nor saved."""
+        return False
+
     def empty_page_is_error(self, url: str) -> bool:
         """Is a page without products a problem? Listings: yes (layout changed).
         Search pages: no - the store simply does not sell that model."""
@@ -128,14 +139,39 @@ class BaseParser(ABC):
 
     def fetch(self, url: str) -> str:
         """Download a page; raises FetchError or ParserBlocked."""
+        self._last_result = None
         result = self.fetcher.get(url, browser=self.needs_browser, wait_selector=self.wait_selector)
         if self.looks_rate_limited(result.status, result.html, result.url or ""):
-            raise RateLimited(result.retry_after)
+            exc: FetchError = RateLimited(result.retry_after)
+            self.snapshot("rate_limit", url, str(exc), result)
+            raise exc
         if self.looks_blocked(result.status, result.html):
-            raise ParserBlocked(f"магазин не отдал страницу (HTTP {result.status}, защита от ботов)")
+            message = f"магазин не отдал страницу (HTTP {result.status}, защита от ботов)"
+            self.snapshot("blocked", url, message, result)
+            raise ParserBlocked(message)
         if result.status >= 400:
+            self.snapshot("http_error", url, f"HTTP {result.status}", result)
             raise FetchError(f"HTTP {result.status}")
+        self._last_result = result
         return result.html
+
+    def snapshot(self, kind: SnapshotKind, url: str, message: str, result: FetchResult | None = None) -> None:
+        """Save an unexpected response for the admin panel (once per kind of problem)."""
+        if self.snapshots is None:
+            return
+        result = result or self._last_result
+        if result is None:
+            return
+        self.snapshots.record(
+            store=self.store,
+            kind=kind,
+            url=url,
+            html=result.html,
+            status=result.status,
+            final_url=result.url or url,
+            message=message,
+            run_id=self._run_id,
+        )
 
     def normalize(self, raw: RawOffer) -> NormalizedOffer:
         """Match a raw offer with a catalogue component; raises NormalizationError / SkipOffer."""
@@ -174,6 +210,7 @@ class BaseParser(ABC):
         run.items_processed = 0
         run.errors_count = 0
         self.db.commit()
+        self._run_id = run.id
 
         # Best offer saved per component in this run: several cards (OEM/BOX
         # variants, repeated listings) may match one component; the last one must not win.
@@ -226,15 +263,22 @@ class BaseParser(ABC):
                 try:
                     raw_offers = self.parse(html, url)
                 except Exception as exc:  # noqa: BLE001 - a layout change must not kill the run
-                    self._error(run, f"не удалось разобрать страницу: {type(exc).__name__}: {exc}", url)
+                    message = f"не удалось разобрать страницу: {type(exc).__name__}: {exc}"
+                    self.snapshot("parse_error", url, message)
+                    self._error(run, message, url)
                     continue
                 if not raw_offers:
                     if self.empty_page_is_error(url):
-                        self._error(run, "на странице не найдено ни одного товара (изменилась вёрстка?)", url)
+                        message = "на странице не найдено ни одного товара (изменилась вёрстка?)"
+                        self.snapshot("empty", url, message)
+                        self._error(run, message, url)
+                    elif self.found_nothing(html, url):
+                        pass  # the store does not sell this model
                     else:
                         # A search that shows nothing at all (not even unrelated items) is
                         # usually a page served while the site is throttling: try it again
                         # at the end of the run.
+                        self.snapshot("empty", url, "поиск не показал ни одного товара, повтор в конце")
                         retry_later(url, front=False)
                     continue
                 self._process(run, raw_offers)

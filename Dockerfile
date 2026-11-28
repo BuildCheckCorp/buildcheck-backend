@@ -53,7 +53,8 @@ RUN if [ "$INSTALL_OBSCURA" = "1" ]; then \
 COPY . .
 RUN sed -i 's/\r$//' docker-entrypoint.sh && chmod +x docker-entrypoint.sh \
     && useradd --create-home --uid 10001 app \
-    && chown -R app:app /srv
+    && mkdir -p /data/snapshots \
+    && chown -R app:app /srv /data
 USER app
 
 EXPOSE 8000

@@ -44,6 +44,30 @@ class ParserRunPage(BaseModel):
     page_size: int
 
 
+SnapshotKind = Literal["rate_limit", "blocked", "http_error", "parse_error", "empty"]
+
+
+class SnapshotOut(BaseModel):
+    """An unexpected store response saved as an HTML file (one per kind of problem)."""
+
+    id: str
+    store: StoreCode
+    kind: SnapshotKind
+    kind_label: str
+    status: int | None = Field(description="HTTP status of the response")
+    url: str = Field(description="Address the parser requested")
+    final_url: str = Field(description="Address after redirects")
+    message: str
+    title: str = Field(description="<title> of the page")
+    first_seen: datetime
+    last_seen: datetime
+    count: int = Field(description="How many times the same problem occurred")
+    run_id: int | None = Field(description="Run in which it was first seen")
+    last_run_id: int | None
+    size: int = Field(description="Size of the saved file, bytes")
+    truncated: bool
+
+
 class RunRequestIn(BaseModel):
     store: StoreCode | None = Field(None, description="One store, or null for all stores")
 

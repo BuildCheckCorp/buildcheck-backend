@@ -53,6 +53,10 @@ class Settings(BaseSettings):
     parser_schedule_hour: int = 4
     parser_schedule_minute: int = 0
     parser_timezone: str = "Europe/Moscow"
+    # Unexpected store responses (429, captcha, anti-bot page, HTTP error, unparsable page)
+    # are saved here as HTML for the admin panel (parsers/snapshots.py); empty = off.
+    # The parser worker writes, the backend reads: both need the same directory.
+    parser_snapshot_dir: str = ""
     # Catalogue import from DNS requested in the admin panel: listing pages per DNS section.
     catalog_import_pages: int = 3
 
