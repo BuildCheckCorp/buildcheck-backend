@@ -10,6 +10,7 @@ from fastapi.responses import FileResponse
 from app.api.deps import DbDep, require_admin
 from app.config import get_settings
 from app.schemas.admin import (
+    ClearedOut,
     ParserRunDetail,
     ParserRunOut,
     ParserRunPage,
@@ -149,6 +150,20 @@ def delete_snapshot(snapshot_id: str, snapshots: SnapshotsDep) -> None:
     """Delete a snapshot; the next occurrence of the same problem is saved again."""
     if snapshots is None or not snapshots.delete(snapshot_id):
         raise HTTPException(status_code=404, detail="Снимок не найден")
+
+
+@router.delete("/parsers/snapshots", response_model=ClearedOut)
+def clear_snapshots(snapshots: SnapshotsDep) -> ClearedOut:
+    """Delete every saved unexpected response."""
+    return ClearedOut(deleted=snapshots.clear() if snapshots else 0)
+
+
+@router.delete("/parsers/searches", response_model=ClearedOut)
+def clear_search_journal(admin: AdminDep, store: StoreCode | None = None) -> ClearedOut:
+    """Forget when each part was searched for (in one store, or in all of them): the next
+    runs search every part again, the ones the store did not have included, instead of
+    waiting a week for them. Prices are kept."""
+    return ClearedOut(deleted=admin.clear_search_journal(store))
 
 
 @router.get("/rules", response_model=list[RuleOut])

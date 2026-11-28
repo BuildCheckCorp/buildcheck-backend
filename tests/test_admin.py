@@ -227,6 +227,34 @@ def test_run_report_is_for_admins_only(client, register) -> None:
     assert client.get("/api/admin/parsers/runs/1/report").status_code == 401
 
 
+def test_admin_clears_the_search_journal(client, admin_headers, register, db, make_component) -> None:
+    from datetime import UTC, datetime
+
+    from app.models import Offer, StoreSearch
+
+    parts = [make_component("cpu", prices={"dns": 1000}) for _ in range(2)]
+    now = datetime.now(UTC)
+    db.add_all(
+        [
+            StoreSearch(component_id=p.id, store=store, searched_at=now, found=False)
+            for p in parts
+            for store in ("dns", "regard")
+        ]
+    )
+    db.commit()
+    assert client.delete("/api/admin/parsers/searches", headers=register()["headers"]).status_code == 403
+
+    one = client.delete("/api/admin/parsers/searches", params={"store": "regard"}, headers=admin_headers)
+    assert one.status_code == 200 and one.json() == {"deleted": 2}
+    db.expire_all()
+    assert {s.store for s in db.scalars(select(StoreSearch))} == {"dns"}
+
+    assert client.delete("/api/admin/parsers/searches", headers=admin_headers).json() == {"deleted": 2}
+    db.expire_all()
+    assert db.scalars(select(StoreSearch)).all() == []
+    assert len(db.scalars(select(Offer)).all()) == 2  # prices are kept
+
+
 def test_trusted_sellers_api_is_gone(client, admin_headers) -> None:
     """Ozon (the only marketplace) was replaced by Regard: no seller list any more."""
     assert client.get("/api/admin/trusted-sellers", headers=admin_headers).status_code == 404

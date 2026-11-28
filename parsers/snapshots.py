@@ -216,3 +216,7 @@ class SnapshotStore:
             except FileNotFoundError:
                 pass
         return removed
+
+    def clear(self) -> int:
+        """Delete every snapshot; returns how many there were."""
+        return sum(1 for s in self.list() if self.delete(s.id))

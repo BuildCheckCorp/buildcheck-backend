@@ -242,9 +242,24 @@ def test_admin_lists_downloads_and_deletes_snapshots(client, admin_headers, regi
     )
 
 
+def test_admin_clears_all_snapshots(client, admin_headers, register, snapshot_store) -> None:
+    for n, kind in enumerate(("rate_limit", "empty", "blocked")):
+        snapshot_store.record(
+            store="dns", kind=kind, url=f"https://www.dns-shop.ru/search/?q={n}", html=TOO_MANY, status=200
+        )
+    assert len(snapshot_store.list()) == 3
+    assert client.delete("/api/admin/parsers/snapshots", headers=register()["headers"]).status_code == 403
+    response = client.delete("/api/admin/parsers/snapshots", headers=admin_headers)
+    assert response.status_code == 200 and response.json() == {"deleted": 3}
+    assert snapshot_store.list() == []
+    assert list(snapshot_store.root.iterdir()) == []  # the HTML files are gone too
+    assert client.delete("/api/admin/parsers/snapshots", headers=admin_headers).json() == {"deleted": 0}
+
+
 def test_snapshots_turned_off(client, admin_headers) -> None:
     app.dependency_overrides[get_snapshot_store] = lambda: None
     try:
         assert client.get("/api/admin/parsers/snapshots", headers=admin_headers).json() == []
+        assert client.delete("/api/admin/parsers/snapshots", headers=admin_headers).json() == {"deleted": 0}
     finally:
         app.dependency_overrides.pop(get_snapshot_store, None)

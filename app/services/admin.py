@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import and_, case, func, or_, select
+from sqlalchemy import and_, case, delete, func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.compat.rules import ALL_RULES
@@ -100,6 +100,15 @@ class AdminService:
         if not run:
             raise NotFoundError("Запуск не найден")
         return run
+
+    def clear_search_journal(self, store: str | None = None) -> int:
+        """Delete the search journal (of one store or all): every part is searched again."""
+        stmt = delete(StoreSearch)
+        if store:
+            stmt = stmt.where(StoreSearch.store == store)
+        deleted = self.db.execute(stmt).rowcount or 0
+        self.db.commit()
+        return deleted
 
     def run_report(self, run_id: int) -> ParserRunReport:
         """Parts a store update searched for, found or not, with the links to check them.

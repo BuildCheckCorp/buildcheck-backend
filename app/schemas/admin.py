@@ -77,6 +77,12 @@ class ParserRunPage(BaseModel):
 SnapshotKind = Literal["rate_limit", "blocked", "http_error", "parse_error", "empty"]
 
 
+class ClearedOut(BaseModel):
+    """How many entries a "clear the list" request removed."""
+
+    deleted: int
+
+
 class SnapshotOut(BaseModel):
     """An unexpected store response saved as an HTML file (one per kind of problem)."""
 
