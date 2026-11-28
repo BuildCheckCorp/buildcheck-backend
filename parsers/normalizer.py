@@ -170,6 +170,21 @@ def normalize_mpn(mpn: str | None) -> str:
     return _MPN_STRIP.sub("", (mpn or "").strip()).upper()
 
 
+# Intel order code with the S-spec appended, as DNS lists it: "CM8071504553828-SRL4N".
+# Other stores name the part by the order code alone ("[CM8071504553828]").
+_INTEL_SSPEC = re.compile(r"^\s*([A-Za-z0-9]{8,})\s*-\s*S[A-Za-z0-9]{4}\s*$")
+
+
+def mpn_aliases(mpn: str | None) -> list[str]:
+    """Canonical forms a store may use for a catalogue MPN, the full one first."""
+    full = normalize_mpn(mpn)
+    aliases = [full] if full else []
+    match = _INTEL_SSPEC.match(mpn or "")
+    if match:
+        aliases.append(normalize_mpn(match.group(1)))
+    return aliases
+
+
 def normalize_text(text: str | None) -> str:
     """Lower-cased alphanumeric tokens joined by single spaces."""
     return " ".join(_NON_ALNUM.sub(" ", (text or "").lower()).split())
@@ -292,16 +307,19 @@ class Normalizer:
     def _same_part(self, component_id: int, codes: set[str]) -> bool:
         """False when the store title names a part number and the component has a
         different real one; a component whose MPN is just its model name passes."""
-        part = self._part_number_index().get(component_id)
-        return not codes or part is None or part in codes
+        parts = self._part_number_index().get(component_id)
+        return not codes or parts is None or not parts.isdisjoint(codes)
 
-    def _part_number_index(self) -> dict[int, str]:
+    def _part_number_index(self) -> dict[int, set[str]]:
+        """Real part numbers of the components (with the forms stores use, see mpn_aliases)."""
         if not hasattr(self, "_part_numbers"):
             rows = self.db.execute(
-                select(Component.id, Component.brand, Component.model, Component.mpn_normalized)
+                select(
+                    Component.id, Component.brand, Component.model, Component.mpn, Component.mpn_normalized
+                )
             ).all()
             self._part_numbers = {
-                r.id: r.mpn_normalized
+                r.id: set(mpn_aliases(r.mpn)) | {r.mpn_normalized}
                 for r in rows
                 if _PART_NUMBER.fullmatch(r.mpn_normalized or "")
                 and r.mpn_normalized not in (normalize_mpn(r.model), normalize_mpn(f"{r.brand} {r.model}"))
@@ -370,8 +388,11 @@ class Normalizer:
 
     def _mpn_index(self) -> dict[str, int]:
         if self._by_mpn is None:
-            rows = self.db.execute(select(Component.mpn_normalized, Component.id)).all()
-            self._by_mpn = {r.mpn_normalized: r.id for r in rows}
+            rows = self.db.execute(select(Component.mpn, Component.mpn_normalized, Component.id)).all()
+            self._by_mpn = {r.mpn_normalized: r.id for r in rows if r.mpn_normalized}
+            for r in rows:
+                for alias in mpn_aliases(r.mpn)[1:]:
+                    self._by_mpn.setdefault(alias, r.id)  # an exact MPN of another part wins
         return self._by_mpn
 
     def normalize(self, raw: RawOffer) -> NormalizedOffer:

@@ -135,6 +135,29 @@ def test_normalizer_matches_by_mpn_first(db, make_component) -> None:
     )
 
 
+def test_intel_order_code_matches_the_catalogue_mpn_with_s_spec(db, make_component) -> None:
+    """DNS lists Intel CPUs as "<order code>-<S-spec>", Regard and Citilink by the order code."""
+    k = make_component("cpu", brand="Intel", model="Core i7-12700K OEM", mpn="CM8071504553828-SRL4N")
+    kf = make_component("cpu", brand="Intel", model="Core i7-12700KF OEM", mpn="CM8071504553829-SRL4P")
+    normalizer = Normalizer(db)
+    assert normalizer.find_component(
+        "CM8071504553828", "Intel", None, "Intel Core i7 - 12700K OEM [CM8071504553828]"
+    ) == (
+        k.id,
+        "mpn",
+    )
+    assert normalizer.find_component(None, None, None, "Intel Core i7 - 12700KF OEM [CM8071504553829]") == (
+        kf.id,
+        "mpn",
+    )
+    assert normalizer.find_component("CM8071504553828-SRL4N", None, None) == (k.id, "mpn")
+    # the BOX version has its own code: not the OEM part
+    assert (
+        normalizer.find_component("BX8071512700K", None, None, "Intel Core i7 - 12700K BOX [BX8071512700K]")
+        is None
+    )
+
+
 def test_normalizer_falls_back_to_brand_and_model(db, make_component) -> None:
     cpu = make_component("cpu", brand="AMD", model="Ryzen 5 7600X", mpn="100-100000593WOF")
     gpu = make_component(
