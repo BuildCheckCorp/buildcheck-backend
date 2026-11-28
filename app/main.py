@@ -87,7 +87,7 @@ def create_app() -> FastAPI:
     app = FastAPI(
         title="BuildCheck API",
         version="0.1.0",
-        description="PC configurator: compatibility checks and price comparison (DNS, Citilink, Ozon).",
+        description="PC configurator: compatibility checks and price comparison (DNS, Citilink, Regard).",
         docs_url="/api/docs",
         redoc_url=None,
         openapi_url="/api/openapi.json",

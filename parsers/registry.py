@@ -10,7 +10,7 @@ from __future__ import annotations
 from parsers.base import BaseParser
 from parsers.citilink.parser import CitilinkParser
 from parsers.dns.parser import DnsParser
-from parsers.ozon.parser import OzonParser
+from parsers.regard.parser import RegardParser
 
 PARSERS: dict[str, type[BaseParser]] = {}
 
@@ -29,4 +29,4 @@ def get_parser(store: str) -> type[BaseParser]:
 
 register(DnsParser)
 register(CitilinkParser)
-register(OzonParser)
+register(RegardParser)

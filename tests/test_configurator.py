@@ -57,9 +57,9 @@ def test_disabled_rule_is_not_applied(client, make_component, admin_headers) -> 
 
 
 def test_pricing_table_and_totals(client, make_component) -> None:
-    cpu = make_component("cpu", prices={"dns": 20000, "citilink": 21000, "ozon": 19000})
-    ram = make_component("ram", prices={"dns": 8000, "citilink": 7000})  # no Ozon offer
-    ssd = make_component("storage", prices={"dns": (5000, False), "citilink": 6000, "ozon": 6500})
+    cpu = make_component("cpu", prices={"dns": 20000, "citilink": 21000, "regard": 19000})
+    ram = make_component("ram", prices={"dns": 8000, "citilink": 7000})  # no Regard offer
+    ssd = make_component("storage", prices={"dns": (5000, False), "citilink": 6000, "regard": 6500})
     body = client.post(
         "/api/pricing/calculate",
         json={
@@ -68,7 +68,7 @@ def test_pricing_table_and_totals(client, make_component) -> None:
     ).json()
 
     lines = {line["component_id"]: line for line in body["lines"]}
-    assert lines[cpu.id]["best_offer"]["store"] == "ozon"
+    assert lines[cpu.id]["best_offer"]["store"] == "regard"
     assert lines[ram.id]["best_offer"]["store"] == "citilink" and lines[ram.id]["line_min_total"] == 14000
     assert lines[ssd.id]["best_offer"]["store"] == "citilink"  # DNS is cheaper but out of stock
     assert len(lines[cpu.id]["offers"]) == 3 and "updated_at" in lines[cpu.id]["offers"][0]
@@ -82,8 +82,8 @@ def test_pricing_table_and_totals(client, make_component) -> None:
         "complete": False,
     }
     assert stores["citilink"]["total"] == 21000 + 14000 + 6000 and stores["citilink"]["complete"] is True
-    assert stores["ozon"]["total"] == 25500 and stores["ozon"]["missing_count"] == 1
-    # cheapest mix: Ozon CPU + Citilink RAM x2 + Citilink SSD
+    assert stores["regard"]["total"] == 25500 and stores["regard"]["missing_count"] == 1
+    # cheapest mix: Regard CPU + Citilink RAM x2 + Citilink SSD
     assert body["min_total"] == 19000 + 14000 + 6000
     assert body["min_total_complete"] is True and body["unavailable_component_ids"] == []
     assert body["best_single_store"] == "citilink"

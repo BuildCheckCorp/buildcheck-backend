@@ -1,8 +1,8 @@
 """Idempotent bootstrap executed on every API start (see docker-entrypoint.sh).
 
 Always: categories, compatibility rule settings, the administrator account.
-With SEED_ON_START=true also: the demo catalogue with demo prices, trusted Ozon
-sellers and the five reference builds.
+With SEED_ON_START=true also: the demo catalogue with demo prices and the five
+reference builds.
 
 Running it again never duplicates rows and never overwrites admin changes or
 prices received from real parser runs.
@@ -31,10 +31,8 @@ from app.models import (
     CompatRule,
     Component,
     Offer,
-    TrustedSeller,
 )
 from app.schemas.specs import validate_specs
-from app.services.prices import normalize_seller
 from app.services.users import UserService
 from parsers.normalizer import normalize_mpn
 
@@ -96,15 +94,6 @@ def ensure_rules(db: Session) -> int:
     return created
 
 
-def ensure_trusted_sellers(db: Session) -> None:
-    """Fill the list only when it is empty, so sellers removed by the admin stay removed."""
-    if db.scalar(select(TrustedSeller.id).limit(1)) is not None:
-        return
-    for name in read_json(SEED_DIR / "trusted_sellers.json"):
-        db.add(TrustedSeller(name=name, name_normalized=normalize_seller(name)))
-    db.commit()
-
-
 def seed_catalog(db: Session) -> tuple[int, int]:
     """Insert missing demo components and demo offers. Returns (components, offers) created."""
     by_mpn = {
@@ -143,7 +132,6 @@ def seed_catalog(db: Session) -> tuple[int, int]:
                         price=Decimal(str(offer["price"])),
                         in_stock=offer.get("in_stock", True),
                         url=offer["url"],
-                        seller=offer.get("seller"),
                         is_demo=True,
                         updated_at=now,
                     )
@@ -184,7 +172,6 @@ def run(db: Session, with_demo: bool | None = None) -> None:
     if not with_demo:
         log.info("SEED_ON_START is off, demo catalogue skipped")
         return
-    ensure_trusted_sellers(db)
     components, offers = seed_catalog(db)
     builds = seed_reference_builds(db, admin.id)
     log.info(

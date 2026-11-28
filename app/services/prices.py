@@ -1,37 +1,23 @@
 from __future__ import annotations
 
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import STORES, Component, Offer, TrustedSeller
+from app.config import Settings, get_settings
+from app.models import STORES, Component, Offer
 from app.schemas.build import PriceLine, PricingOut, StoreTotal
 from app.schemas.catalog import OfferOut
-
-
-def normalize_seller(name: str | None) -> str:
-    return " ".join((name or "").lower().split())
 
 
 class PriceService:
     """Price tables and totals for a set of components."""
 
-    def __init__(self, db: Session) -> None:
+    def __init__(self, db: Session, settings: Settings | None = None) -> None:
         self.db = db
-        self._trusted: set[str] | None = None
-
-    def trusted_sellers(self) -> set[str]:
-        if self._trusted is None:
-            self._trusted = set(self.db.scalars(select(TrustedSeller.name_normalized)))
-        return self._trusted
+        self.settings = settings or get_settings()
 
     def visible_offers(self, component: Component) -> list[Offer]:
-        """Offers shown to users: real prices only, Ozon ones only from trusted sellers."""
-        trusted = self.trusted_sellers()
-        return [
-            o
-            for o in component.offers
-            if not o.is_demo and (o.store != "ozon" or normalize_seller(o.seller) in trusted)
-        ]
+        """Offers shown to users: real prices only (demo seed prices are never shown)."""
+        return [o for o in component.offers if not o.is_demo]
 
     def best_offer(self, component: Component) -> Offer | None:
         """Cheapest in-stock offer of a component, or None."""

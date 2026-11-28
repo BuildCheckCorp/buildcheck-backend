@@ -2,9 +2,11 @@
 
 Fixtures (tests/fixtures):
 - citilink/category_processory.html - REAL page, reduced to the product grid;
-- dns/blocked_403.html, ozon/blocked_403.html - REAL anti-bot responses;
-- dns/catalog_processory.html, ozon/search_results.html - SYNTHETIC (the stores
-  block automated clients, so real listing pages could not be saved).
+- regard/search_*.html - REAL search pages (27.11), reduced to the __NEXT_DATA__
+  listing state (images, badges and descriptions removed);
+- dns/blocked_403.html - REAL anti-bot response;
+- dns/catalog_processory.html - SYNTHETIC (DNS blocks automated clients, so a real
+  listing page could not be saved).
 """
 
 from __future__ import annotations
@@ -17,8 +19,7 @@ import pytest
 from sqlalchemy import select
 
 from app.config import Settings
-from app.models import Offer, ParserError, ParserRun, TrustedSeller
-from app.services.prices import normalize_seller
+from app.models import Offer, ParserError, ParserRun
 from parsers.base import BaseParser, ParserBlocked
 from parsers.citilink.parser import CitilinkParser, split_title
 from parsers.dns.parser import DnsParser, clean_title
@@ -32,7 +33,7 @@ from parsers.normalizer import (
     normalize_mpn,
     parse_price,
 )
-from parsers.ozon.parser import OzonParser
+from parsers.regard.parser import RegardParser, vendor_codes
 from parsers.registry import PARSERS, get_parser
 from parsers.scheduler import ParserScheduler
 
@@ -432,7 +433,7 @@ def test_dns_run_partial_with_journal(db, make_component) -> None:
 
 @pytest.mark.parametrize(
     ("parser_cls", "blocked_page", "status"),
-    [(DnsParser, "dns/blocked_403.html", 401), (OzonParser, "ozon/blocked_403.html", 403)],
+    [(DnsParser, "dns/blocked_403.html", 401), (RegardParser, "dns/blocked_403.html", 403)],
 )
 def test_blocked_store_fails_cleanly_and_keeps_prices(
     db, make_component, parser_cls, blocked_page, status
@@ -458,111 +459,144 @@ def test_fetch_raises_parser_blocked(db) -> None:
     assert DnsParser(db, fetcher=FakeFetcher()).looks_blocked(200, "x" * 50_000) is False
 
 
-# ---------- Ozon ----------
+# ---------- Regard (real fixtures) ----------
 
 
-def test_ozon_parse_search_results(db) -> None:
-    offers = OzonParser(db, fetcher=FakeFetcher()).parse(fixture("ozon/search_results.html"), "u")
-    assert len(offers) == 6
+def test_regard_parse_search_results() -> None:
+    offers = RegardParser(None, fetcher=FakeFetcher()).parse(fixture("regard/search_ryzen_5_5600.html"), "u")
+    assert len(offers) == 13
     first = offers[0]
-    assert first.url == "https://www.ozon.ru/product/protsessor-amd-ryzen-5-7600x-oem-1041234567/"
-    assert parse_price(first.price) == Decimal("18350.00")
-    assert first.seller == "OZON" and first.in_stock and first.condition_new
-    assert offers[1].seller == "Noname Trade"
-    assert offers[2].condition_new is False
-    assert offers[3].in_stock is False and offers[3].seller == "DNS"
-    assert offers[4].seller == "Ситилинк"
+    assert first.url == "https://www.regard.ru/product/418665/processor-amd-ryzen-5-5600-oem"
+    assert first.title == "AMD Ryzen 5 5600 OEM [100-000000927]"
+    assert (first.brand, first.mpn, first.price) == ("AMD", "100-000000927", 11470)
+    assert first.in_stock and first.condition_new
+    box = next(o for o in offers if o.url.endswith("/418743/processor-amd-ryzen-5-5600-box"))
+    # two part numbers in one vendorcode, out of stock ("Нет в наличии" on the card)
+    assert box.mpn == "100-100000927BOX" and "[100-100000927CBX]" in box.title
+    assert box.in_stock is False and parse_price(box.price) == Decimal("11770.00")
 
 
-def test_ozon_accepts_only_new_in_stock_from_trusted_sellers(db, make_component) -> None:
-    db.add(TrustedSeller(name="Ситилинк", name_normalized="ситилинк"))
-    db.commit()
-    cpu = make_component("cpu", brand="AMD", model="Ryzen 5 7600X", mpn="100-100000593WOF", prices={})
-    x3d = make_component("cpu", brand="AMD", model="Ryzen 7 9800X3D", mpn="100-100001084WOF", prices={})
-    intel = make_component("cpu", brand="Intel", model="Core i5-12400F", mpn="CM8071504555318", prices={})
-    fetcher = FakeFetcher(default=page(fixture("ozon/search_results.html")))
-    parser = OzonParser(db, fetcher=fetcher)
-    run = parser.run()
+@pytest.mark.parametrize(
+    ("code", "expected"),
+    [
+        ("100-000000927", ["100-000000927"]),
+        ("100-100000927BOX/100-100000927CBX", ["100-100000927BOX", "100-100000927CBX"]),
+        ("100-100001488(BOX/CBX)", ["100-100001488BOX", "100-100001488CBX"]),
+        ("100-000000065/100-000000065A", ["100-000000065", "100-000000065A"]),
+        # a slash inside one part number
+        ("KF432C16BB1/16", ["KF432C16BB1/16"]),
+        ("SNV3S/1000G", ["SNV3S/1000G"]),
+        ("SE-904-XT BLACK", ["SE-904-XT BLACK"]),
+        ("", []),
+        (None, []),
+    ],
+)
+def test_regard_vendor_codes(code, expected) -> None:
+    assert vendor_codes(code) == expected
+
+
+def test_regard_run_matches_by_part_number_and_packaging(db, make_component) -> None:
+    oem = make_component("cpu", brand="AMD", model="Ryzen 5 5600 OEM", mpn="100-000000927", prices={})
+    box = make_component(
+        "cpu",
+        brand="AMD",
+        model="Ryzen 5 5600 BOX",
+        mpn="100-100000927BOX",
+        prices={"regard": 9000},
+        demo=True,
+    )
+    fetcher = FakeFetcher(default=page(fixture("regard/search_ryzen_5_5600.html")))
+    run = RegardParser(db, fetcher=fetcher).run()
 
     db.expire_all()
-    offers = {o.component_id: o for o in db.scalars(select(Offer).where(Offer.store == "ozon"))}
-    # trusted + new + in stock: saved (the cheaper untrusted and used offers are ignored)
-    assert offers[cpu.id].price == Decimal("18350.00") and offers[cpu.id].seller == "OZON"
-    assert offers[intel.id].seller == "Ситилинк"
-    assert x3d.id not in offers  # out of stock
+    offers = {o.component_id: o for o in db.scalars(select(Offer).where(Offer.store == "regard"))}
+    assert offers[oem.id].price == Decimal("11470.00") and offers[oem.id].in_stock
+    assert offers[oem.id].url == "https://www.regard.ru/product/418665/processor-amd-ryzen-5-5600-oem"
+    # "OEM (с кулером)" [100-100000927MPK] is another part: the BOX price is not taken from it
+    assert offers[box.id].price == Decimal("11770.00") and offers[box.id].in_stock is False
+    assert offers[box.id].is_demo is False
     assert run.status == "success" and run.errors_count == 0
-    # one search request per catalogue component
-    assert len(fetcher.requested) == 3
-    assert all(u.startswith("https://www.ozon.ru/search/?text=") for u in fetcher.requested)
+    # one search per catalogue component; OEM and BOX share the query (packaging is left out)
+    assert fetcher.requested == ["https://www.regard.ru/catalog?search=AMD%20Ryzen%205%205600"]
 
 
-def test_ozon_untrusted_seller_is_skipped(db, make_component) -> None:
-    make_component("cpu", brand="AMD", model="Ryzen 5 7600X", mpn="100-100000593WOF", prices={})
-    parser = OzonParser(db, fetcher=FakeFetcher())
-    raw = RawOffer(
-        store="ozon", url="https://www.ozon.ru/product/x/", mpn="100-100000593WOF", price=100, seller="Noname"
+def test_regard_search_without_the_model_is_not_an_error(db, make_component) -> None:
+    """Regard answers an unknown query with unrelated "similar" products: nothing is saved."""
+    make_component("cooler", brand="ID-COOLING", model="SE-224-XTS", mpn="SE-224-XTS", prices={})
+    run = RegardParser(
+        db, fetcher=FakeFetcher(default=page(fixture("regard/search_nothing_found.html")))
+    ).run()
+    assert run.status == "success" and run.errors_count == 0 and run.items_processed == 0
+    assert db.scalars(select(Offer).where(Offer.store == "regard")).all() == []
+
+
+def test_regard_layout_change_is_reported(db, make_component) -> None:
+    make_component("cpu", prices={})
+    run = RegardParser(db, fetcher=FakeFetcher(default=page("<html><body>" + "x" * 30_000))).run()
+    assert run.status == "failed" and run.errors_count == 1
+    assert "__NEXT_DATA__" in db.scalar(select(ParserError.message).where(ParserError.run_id == run.id))
+
+
+def test_regard_markdown_items_are_skipped(db, make_component) -> None:
+    make_component("cpu", brand="AMD", model="Ryzen 5 5600 OEM", mpn="100-000000927", prices={})
+    parser = RegardParser(db, fetcher=FakeFetcher())
+    item = {"id": 1, "title": "AMD Ryzen 5 5600 OEM (уценка)", "vendor": "AMD", "vendorcode": "100-000000927"}
+    raw = parser._offer({**item, "price": 9000, "show_flag": 1, "seo_url": "x"})
+    assert raw.condition_new is False
+    with pytest.raises(SkipOffer, match="не новый"):
+        parser.normalize(raw)
+    # an archived markdown item (no price) must not mark the new part out of stock
+    with pytest.raises(SkipOffer, match="не новый"):
+        parser.normalize(parser._offer({**item, "price": None, "show_flag": 0, "seo_url": "x"}))
+
+
+def test_regard_archived_product_shows_out_of_stock(db, make_component) -> None:
+    """Regard lists a product it no longer sells without a price: a part with a real Regard
+    price keeps it and becomes "нет в наличии"; an unknown or demo one is skipped silently."""
+    sold = make_component(
+        "cpu", brand="AMD", model="Ryzen 5 5600 OEM", mpn="100-000000927", prices={"regard": 11000}
     )
-    with pytest.raises(SkipOffer):
-        parser.normalize(raw)
-    raw.seller = None
-    with pytest.raises(SkipOffer):
-        parser.normalize(raw)
-    raw.seller = " ozon "
-    assert parser.normalize(raw).seller == "ozon"
-
-
-SEED_SELLERS: list[str] = json.loads(
-    (Path(__file__).resolve().parents[2] / "seed" / "trusted_sellers.json").read_text(encoding="utf-8")
-)
-
-
-def _ozon_item(name: str, where: str) -> dict:
-    """One searchResultsV2 item whose seller is given in one of the three places Ozon uses."""
-    labels = [{"title": "Оригинал"}]
-    item: dict = {
-        "action": {"link": "/product/protsessor-amd-ryzen-5-7600x-oem-1041234567/?at=x"},
-        "multiButton": {"ozonButton": {"addToCartButtonWithQuantity": {"text": "В корзину"}}},
-    }
-    if where == "sellerName":
-        item["sellerName"] = name
-    elif where == "seller.name":
-        item["seller"] = {"name": name}
-    else:
-        labels.append({"title": f"Продавец: {name}"})
-    item["mainState"] = [
-        {"atom": {"type": "priceV2", "priceV2": {"price": [{"text": "18 350 ₽"}]}}},
-        {
-            "atom": {
-                "type": "textAtom",
-                "textAtom": {"text": "AMD Процессор Ryzen 5 7600X OEM (100-100000593WOF)"},
-            }
-        },
-        {"atom": {"type": "labelList", "labelList": {"items": labels}}},
+    demo = make_component(
+        "cpu",
+        brand="AMD",
+        model="Ryzen 5 5600 BOX",
+        mpn="100-100000927BOX",
+        prices={"regard": 9000},
+        demo=True,
+    )
+    items = [
+        {"id": 1, "title": "AMD Ryzen 5 5600 OEM", "vendor": "AMD", "vendorcode": "100-000000927"},
+        {"id": 2, "title": "AMD Ryzen 5 5600 BOX", "vendor": "AMD", "vendorcode": "100-100000927BOX"},
+        {"id": 3, "title": "AMD Ryzen 5 1600 BOX", "vendor": "AMD", "vendorcode": "YD1600BBAFBOX"},
     ]
-    return item
+    state = {
+        "props": {
+            "initialState": {
+                "listing": {
+                    "data": {
+                        "1001": {
+                            "pages": {
+                                "0": {
+                                    "data": [
+                                        {**i, "price": None, "show_flag": 0, "seo_url": f"p{i['id']}"}
+                                        for i in items
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    html = f'<script id="__NEXT_DATA__" type="application/json">{json.dumps(state)}</script>' + " " * 30_000
+    run = RegardParser(db, fetcher=FakeFetcher(default=page(html))).run()
 
-
-@pytest.mark.parametrize("name", SEED_SELLERS)
-def test_ozon_accepts_every_trusted_seller_from_seed(db, make_component, name) -> None:
-    """Each seller of seed/trusted_sellers.json is read from a search card and accepted."""
-    for seller in SEED_SELLERS:
-        if normalize_seller(seller) != "ozon":  # OZON is already added by conftest
-            db.add(TrustedSeller(name=seller, name_normalized=normalize_seller(seller)))
-    db.commit()
-    make_component("cpu", brand="AMD", model="Ryzen 5 7600X", mpn="100-100000593WOF", prices={})
-    parser = OzonParser(db, fetcher=FakeFetcher())
-
-    for where in ("sellerName", "seller.name", "label"):
-        raw = parser._parse_item(_ozon_item(name, where))
-        assert raw is not None and raw.seller == name, where
-        assert normalize_seller(parser.normalize(raw).seller) == normalize_seller(name), where
-
-    raw.seller = f"  {name.upper()}  "  # case and spaces do not matter
-    parser.normalize(raw)
-    for lookalike in (f"{name} Shop", f"{name}-Маркет", name[:-1]):
-        raw.seller = lookalike
-        with pytest.raises(SkipOffer):
-            parser.normalize(raw)
+    db.expire_all()
+    offers = {o.component_id: o for o in db.scalars(select(Offer).where(Offer.store == "regard"))}
+    assert offers[sold.id].in_stock is False and offers[sold.id].price == Decimal("11000.00")
+    assert offers[demo.id].is_demo is True  # a demo price never becomes a real one
+    assert run.errors_count == 0 and run.status == "success"
 
 
 # ---------- pipeline behaviour ----------
@@ -688,7 +722,8 @@ def test_fetcher_rate_limit_per_host() -> None:
 
 
 def test_registry() -> None:
-    assert set(PARSERS) == {"dns", "citilink", "ozon"}
+    assert set(PARSERS) == {"dns", "citilink", "regard"}
+    assert get_parser("regard") is RegardParser
     assert get_parser("dns") is DnsParser
     with pytest.raises(KeyError):
         get_parser("wildberries")
@@ -737,12 +772,12 @@ def test_scheduler_executes_admin_queued_run_and_recovers(db, client, admin_head
     scheduler = ParserScheduler(SessionLocal, {"citilink": OkParser})
     client.post("/api/admin/parsers/run", json={"store": "citilink"}, headers=admin_headers)
     client.post(
-        "/api/admin/parsers/run", json={"store": "ozon"}, headers=admin_headers
+        "/api/admin/parsers/run", json={"store": "regard"}, headers=admin_headers
     )  # no parser registered here
     assert scheduler.process_queue() == 2
     runs = {r.store: r for r in db.scalars(select(ParserRun))}
     assert runs["citilink"].status == "success" and runs["citilink"].trigger == "manual"
-    assert runs["ozon"].status == "failed"
+    assert runs["regard"].status == "failed"
 
     db.add(ParserRun(store="dns", status="running"))
     db.commit()

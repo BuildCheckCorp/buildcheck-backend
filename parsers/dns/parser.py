@@ -92,7 +92,6 @@ class DnsParser(BaseParser):
             component_id=component_id,
             price=known.price,
             in_stock=False,
-            seller=known.seller,
             matched_by=matched_by,
         )
 

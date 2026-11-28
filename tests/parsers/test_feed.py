@@ -7,7 +7,7 @@ from decimal import Decimal
 import pytest
 from sqlalchemy import select
 
-from app.models import Offer, ParserError, TrustedSeller
+from app.models import Offer, ParserError
 from parsers.feed import FeedError, FeedImporter, parse_feed
 
 
@@ -69,33 +69,29 @@ YML = """<?xml version="1.0" encoding="UTF-8"?>
     <name>Test</name>
     <offers>
       <offer id="1" available="true">
-        <url>https://www.ozon.ru/product/ryzen-1/</url>
+        <url>https://www.regard.ru/product/1/ryzen-1</url>
         <price>18350</price>
         <vendor>AMD</vendor>
         <vendorCode>100-100000593WOF</vendorCode>
         <model>Ryzen 5 7600X</model>
-        <seller>OZON</seller>
       </offer>
       <offer id="2" available="true">
-        <url>https://www.ozon.ru/product/ryzen-2/</url>
+        <url>https://www.regard.ru/product/2/ryzen-2</url>
         <price>15000</price>
         <vendorCode>100-100000593WOF</vendorCode>
-        <param name="Продавец">Noname Trade</param>
       </offer>
       <offer id="3" available="true">
-        <url>https://www.ozon.ru/product/ssd-used/</url>
+        <url>https://www.regard.ru/product/3/ssd-used</url>
         <price>9000</price>
         <vendorCode>MZ-V9P2T0BW</vendorCode>
-        <seller>OZON</seller>
         <condition type="used"><reason>вскрыта упаковка</reason></condition>
       </offer>
       <offer id="4" available="false">
-        <url>https://www.ozon.ru/product/gpu/</url>
+        <url>https://www.regard.ru/product/4/gpu</url>
         <price>31000</price>
         <typePrefix>Видеокарта</typePrefix>
         <vendor>MSI</vendor>
         <model>GeForce RTX 4060 VENTUS 2X BLACK 8G OC</model>
-        <seller>OZON</seller>
       </offer>
     </offers>
   </shop>
@@ -103,26 +99,23 @@ YML = """<?xml version="1.0" encoding="UTF-8"?>
 """
 
 
-def test_yml_feed_for_ozon_applies_marketplace_rules(db, catalogue) -> None:
-    run = FeedImporter(db, "ozon").import_file(YML.encode("utf-8"), "ozon.xml")
-    offers = offers_of(db, "ozon")
+def test_yml_feed_skips_used_items_and_keeps_out_of_stock(db, catalogue) -> None:
+    run = FeedImporter(db, "regard").import_file(YML.encode("utf-8"), "regard.xml")
+    offers = offers_of(db, "regard")
     cpu = offers[catalogue["cpu"].id]
-    # the trusted seller's offer, not the cheaper one from an untrusted seller
-    assert cpu.price == Decimal("18350.00") and cpu.seller == "OZON" and not cpu.is_demo
+    assert cpu.price == Decimal("15000.00") and not cpu.is_demo  # cheapest of the two
+    assert cpu.url == "https://www.regard.ru/product/2/ryzen-2"
     assert catalogue["ssd"].id not in offers  # used item
-    assert catalogue["gpu"].id not in offers  # new out-of-stock offer is not collected
-    messages = [e.message for e in db.scalars(select(ParserError).where(ParserError.run_id == run.id))]
-    assert any(m.startswith("предложение 2:") and "доверенных" in m for m in messages)
-    assert any(m.startswith("предложение 3:") and "не новый" in m for m in messages)
-    assert run.status == "partial" and run.items_processed == 1
-
-
-def test_yml_for_regular_store_keeps_out_of_stock(db, catalogue) -> None:
-    run = FeedImporter(db, "citilink").import_file(YML.encode("utf-8"), "feed.xml")
-    offers = offers_of(db, "citilink")
     assert offers[catalogue["gpu"].id].in_stock is False
-    assert offers[catalogue["cpu"].id].price == Decimal("15000.00")  # cheapest of the two (no seller rules)
-    assert run.items_processed == 3
+    messages = [e.message for e in db.scalars(select(ParserError).where(ParserError.run_id == run.id))]
+    assert messages == ["предложение 3: товар не новый"]
+    assert run.status == "partial" and run.items_processed == 2
+
+
+def test_feed_without_links_points_to_regard_search(db, catalogue) -> None:
+    FeedImporter(db, "regard").import_file(b"mpn;price\nMZ-V9P2T0BW;19990\n", "r.csv")
+    offer = offers_of(db, "regard")[catalogue["ssd"].id]
+    assert offer.url == "https://www.regard.ru/catalog?search=MZ-V9P2T0BW"
 
 
 def test_xml_entities_are_not_expanded(db, catalogue) -> None:
@@ -169,9 +162,7 @@ def test_too_many_bad_rows_are_summarised(db, catalogue) -> None:
 
 
 def test_import_endpoint(client, admin_headers, register, catalogue, db) -> None:
-    db.add(TrustedSeller(name="DNS", name_normalized="dns"))
-    db.commit()
-    csv_body = b"mpn;price;seller\n100-100000593WOF;18000;DNS\n"
+    csv_body = b"mpn;price\n100-100000593WOF;18000\n"
     files = {"file": ("prices.csv", csv_body, "text/csv")}
 
     user = register()["headers"]

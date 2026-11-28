@@ -7,7 +7,7 @@
     "offers": [
       {"store": "dns", "price": 3299, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=R-PF450D-HA0B-EU"},
       {"store": "citilink", "price": 3390, "in_stock": true, "url": "https://www.citilink.ru/search/?text=R-PF450D-HA0B-EU"},
-      {"store": "ozon", "price": 3190, "in_stock": true, "url": "https://www.ozon.ru/search/?text=R-PF450D-HA0B-EU", "seller": "OZON"}
+      {"store": "regard","price": 3190, "in_stock": true, "url": "https://www.regard.ru/catalog?search=R-PF450D-HA0B-EU"}
     ]
   },
   {
@@ -18,7 +18,7 @@
     "offers": [
       {"store": "dns", "price": 4799, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=R-PK550D-FA0B-EU"},
       {"store": "citilink", "price": 4890, "in_stock": true, "url": "https://www.citilink.ru/search/?text=R-PK550D-FA0B-EU"},
-      {"store": "ozon", "price": 4590, "in_stock": false, "url": "https://www.ozon.ru/search/?text=R-PK550D-FA0B-EU", "seller": "OZON"}
+      {"store": "regard","price": 4590, "in_stock": false, "url": "https://www.regard.ru/catalog?search=R-PK550D-FA0B-EU"}
     ]
   },
   {
@@ -29,7 +29,7 @@
     "offers": [
       {"store": "dns", "price": 5499, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=306-7ZP2B11-CE0"},
       {"store": "citilink", "price": 5690, "in_stock": true, "url": "https://www.citilink.ru/search/?text=306-7ZP2B11-CE0"},
-      {"store": "ozon", "price": 5290, "in_stock": true, "url": "https://www.ozon.ru/search/?text=306-7ZP2B11-CE0", "seller": "OZON"}
+      {"store": "regard","price": 5290, "in_stock": true, "url": "https://www.regard.ru/catalog?search=306-7ZP2B11-CE0"}
     ]
   },
   {
@@ -40,7 +40,7 @@
     "offers": [
       {"store": "dns", "price": 10499, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=BN343"},
       {"store": "citilink", "price": 10790, "in_stock": true, "url": "https://www.citilink.ru/search/?text=BN343"},
-      {"store": "ozon", "price": 10190, "in_stock": true, "url": "https://www.ozon.ru/search/?text=BN343", "seller": "OZON"}
+      {"store": "regard","price": 10190, "in_stock": true, "url": "https://www.regard.ru/catalog?search=BN343"}
     ]
   },
   {
@@ -51,7 +51,7 @@
     "offers": [
       {"store": "dns", "price": 11999, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=BN344"},
       {"store": "citilink", "price": 12390, "in_stock": false, "url": "https://www.citilink.ru/search/?text=BN344"},
-      {"store": "ozon", "price": 11690, "in_stock": true, "url": "https://www.ozon.ru/search/?text=BN344", "seller": "OZON"}
+      {"store": "regard","price": 11690, "in_stock": true, "url": "https://www.regard.ru/catalog?search=BN344"}
     ]
   },
   {
@@ -62,7 +62,7 @@
     "offers": [
       {"store": "dns", "price": 13999, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=CP-9020270-EU"},
       {"store": "citilink", "price": 14390, "in_stock": true, "url": "https://www.citilink.ru/search/?text=CP-9020270-EU"},
-      {"store": "ozon", "price": 13590, "in_stock": true, "url": "https://www.ozon.ru/search/?text=CP-9020270-EU", "seller": "OZON"}
+      {"store": "regard","price": 13590, "in_stock": true, "url": "https://www.regard.ru/catalog?search=CP-9020270-EU"}
     ]
   },
   {
@@ -73,7 +73,7 @@
     "offers": [
       {"store": "dns", "price": 17999, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=CP-9020271-EU"},
       {"store": "citilink", "price": 18490, "in_stock": true, "url": "https://www.citilink.ru/search/?text=CP-9020271-EU"},
-      {"store": "ozon", "price": 17490, "in_stock": true, "url": "https://www.ozon.ru/search/?text=CP-9020271-EU", "seller": "OZON"}
+      {"store": "regard","price": 17490, "in_stock": true, "url": "https://www.regard.ru/catalog?search=CP-9020271-EU"}
     ]
   },
   {
@@ -84,7 +84,7 @@
     "offers": [
       {"store": "dns", "price": 16999, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=CP-9020284-EU"},
       {"store": "citilink", "price": 17490, "in_stock": true, "url": "https://www.citilink.ru/search/?text=CP-9020284-EU"},
-      {"store": "ozon", "price": 16590, "in_stock": true, "url": "https://www.ozon.ru/search/?text=CP-9020284-EU", "seller": "OZON"}
+      {"store": "regard","price": 16590, "in_stock": true, "url": "https://www.regard.ru/catalog?search=CP-9020284-EU"}
     ]
   },
   {

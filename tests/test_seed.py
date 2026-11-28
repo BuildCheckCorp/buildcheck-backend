@@ -10,10 +10,10 @@ from sqlalchemy import func, select
 from app.compat.base import Part
 from app.compat.engine import CompatEngine
 from app.config import get_settings
-from app.models import CATEGORY_CODES, STORES, Build, CompatRule, Component, Offer, TrustedSeller, User
+from app.models import CATEGORY_CODES, STORES, Build, CompatRule, Component, Offer, User
 from app.schemas.specs import validate_specs
 from parsers.normalizer import normalize_mpn
-from seed.load import SEED_DIR, load_catalog_files, load_reference_builds, read_json
+from seed.load import load_catalog_files, load_reference_builds
 from seed.load import run as _run
 
 
@@ -23,7 +23,6 @@ def run(db) -> None:
 
 CATALOG = load_catalog_files()
 REFERENCE_BUILDS = load_reference_builds()
-TRUSTED = read_json(SEED_DIR / "trusted_sellers.json")
 
 
 def all_entries() -> list[tuple[str, dict]]:
@@ -57,7 +56,7 @@ def test_catalog_offers_are_well_formed() -> None:
     hosts = {
         "dns": "https://www.dns-shop.ru/",
         "citilink": "https://www.citilink.ru/",
-        "ozon": "https://www.ozon.ru/",
+        "regard": "https://www.regard.ru/",
     }
     stores_used = set()
     for _, entry in all_entries():
@@ -68,9 +67,7 @@ def test_catalog_offers_are_well_formed() -> None:
             assert offer["store"] in STORES
             assert offer["price"] > 0
             assert offer["url"].startswith(hosts[offer["store"]])
-            assert set(offer) <= {"store", "price", "in_stock", "url", "seller"}  # no descriptions / images
-            if offer["store"] == "ozon":
-                assert offer["seller"] in TRUSTED
+            assert set(offer) <= {"store", "price", "in_stock", "url"}  # no descriptions / images
             stores_used.add(offer["store"])
     assert stores_used == set(STORES)
 
@@ -80,7 +77,7 @@ def test_loader_is_idempotent_and_creates_admin(db) -> None:
         db.expire_all()
         return tuple(
             db.scalar(select(func.count()).select_from(model))
-            for model in (Component, Offer, Build, CompatRule, TrustedSeller, User)
+            for model in (Component, Offer, Build, CompatRule, User)
         )
 
     run(db)
@@ -101,10 +98,6 @@ def test_loader_keeps_real_prices_and_admin_rule_changes(db) -> None:
     offer.price, offer.is_demo = 12345, False
     rule = db.scalar(select(CompatRule).where(CompatRule.code == "psu_headroom"))
     rule.enabled, rule.params = False, {"max_load_percent": 90}
-    removed = db.scalar(select(TrustedSeller).limit(1))
-    removed_name = removed.name
-    db.add(TrustedSeller(name="Kept Store", name_normalized="kept store"))
-    db.delete(removed)
     db.commit()
 
     run(db)
@@ -112,7 +105,6 @@ def test_loader_keeps_real_prices_and_admin_rule_changes(db) -> None:
     assert float(db.get(Offer, offer.id).price) == 12345 and db.get(Offer, offer.id).is_demo is False
     rule = db.scalar(select(CompatRule).where(CompatRule.code == "psu_headroom"))
     assert rule.enabled is False and rule.params == {"max_load_percent": 90}
-    assert db.scalar(select(TrustedSeller).where(TrustedSeller.name == removed_name)) is None
 
 
 def test_reference_builds_are_public_after_seed(db, client) -> None:

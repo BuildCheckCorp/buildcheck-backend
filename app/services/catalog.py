@@ -6,7 +6,7 @@ from sqlalchemy import Select, and_, func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.errors import NotFoundError
-from app.models import Category, Component, Offer, TrustedSeller
+from app.models import Category, Component, Offer
 from app.schemas.catalog import (
     CategoryOut,
     ComponentOut,
@@ -99,12 +99,10 @@ class CatalogService:
         return {c.id: c for c in rows}
 
     def _min_price_subquery(self):
-        """Lowest visible in-stock price per component (real prices only)."""
-        trusted = select(TrustedSeller.name_normalized)
-        visible = or_(Offer.store != "ozon", func.lower(func.btrim(Offer.seller)).in_(trusted))
+        """Lowest visible in-stock price per component: the same rules as PriceService.visible_offers."""
         return (
             select(Offer.component_id, func.min(Offer.price).label("min_price"))
-            .where(Offer.in_stock.is_(True), Offer.is_demo.is_(False), visible)
+            .where(Offer.in_stock.is_(True), Offer.is_demo.is_(False))
             .group_by(Offer.component_id)
             .subquery()
         )

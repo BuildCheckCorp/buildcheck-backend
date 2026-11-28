@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Response, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
 from fastapi.concurrency import run_in_threadpool
 
 from app.api.deps import DbDep, require_admin
@@ -15,8 +15,6 @@ from app.schemas.admin import (
     RunRequestIn,
     RunStatus,
     StoreStatus,
-    TrustedSellerIn,
-    TrustedSellerOut,
 )
 from app.schemas.catalog import StoreCode
 from app.services.admin import AdminService
@@ -102,19 +100,3 @@ def list_rules(admin: AdminDep) -> list[RuleOut]:
 def update_rule(code: str, data: RuleUpdateIn, admin: AdminDep) -> RuleOut:
     """Enable/disable a rule, change its severity or parameters."""
     return admin.update_rule(code, data.enabled, data.severity, data.params)
-
-
-@router.get("/trusted-sellers", response_model=list[TrustedSellerOut])
-def list_trusted_sellers(admin: AdminDep) -> list[TrustedSellerOut]:
-    return [TrustedSellerOut.model_validate(s) for s in admin.list_sellers()]
-
-
-@router.post("/trusted-sellers", response_model=TrustedSellerOut, status_code=status.HTTP_201_CREATED)
-def add_trusted_seller(data: TrustedSellerIn, admin: AdminDep) -> TrustedSellerOut:
-    return TrustedSellerOut.model_validate(admin.add_seller(data.name))
-
-
-@router.delete("/trusted-sellers/{seller_id}", status_code=status.HTTP_204_NO_CONTENT)
-def remove_trusted_seller(seller_id: int, admin: AdminDep) -> Response:
-    admin.remove_seller(seller_id)
-    return Response(status_code=status.HTTP_204_NO_CONTENT)

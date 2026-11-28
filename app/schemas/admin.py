@@ -71,15 +71,3 @@ class RuleUpdateIn(BaseModel):
     enabled: bool | None = None
     severity: Literal["error", "warning"] | None = None
     params: dict[str, Any] | None = Field(None, description="Only keys listed in default_params are accepted")
-
-
-class TrustedSellerOut(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
-    id: int
-    name: str
-    created_at: datetime
-
-
-class TrustedSellerIn(BaseModel):
-    name: str = Field(min_length=1, max_length=200)

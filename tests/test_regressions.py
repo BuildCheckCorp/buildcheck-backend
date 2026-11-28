@@ -10,12 +10,11 @@ from sqlalchemy import select
 
 from app.config import Settings
 from app.db import SessionLocal
-from app.models import Offer, ParserError, ParserRun, TrustedSeller, User
+from app.models import Offer, ParserError, ParserRun, User
 from app.services.users import UserService
 from parsers.base import BaseParser
 from parsers.http import FetchResult
 from parsers.normalizer import RawOffer
-from parsers.ozon.parser import OzonParser
 from parsers.scheduler import ParserScheduler
 
 # ---------- builds ----------
@@ -476,37 +475,9 @@ def test_best_offer_per_component_wins_not_the_last_one(db, make_component) -> N
     assert run.items_processed == 2 and run.status == "success"
 
 
-def test_ozon_marks_known_offer_out_of_stock(db, make_component) -> None:
-    db.add(TrustedSeller(name="DNS", name_normalized="dns"))
-    db.commit()
-    part = make_component("cpu", mpn="100-100001084WOF", prices={"ozon": 47000})
-    fresh = make_component("cpu", mpn="NEW-1", prices={})
-    parser = OzonParser(db, fetcher=Pages({}))
-    gone = RawOffer(
-        store="ozon",
-        url="https://www.ozon.ru/product/x/",
-        mpn="100-100001084WOF",
-        price=47800,
-        seller="DNS",
-        in_stock=False,
-    )
-    parser.save(parser.normalize(gone))
-    db.commit()
-    db.expire_all()
-    saved = db.scalar(select(Offer).where(Offer.component_id == part.id))
-    assert saved.in_stock is False
-    # an out-of-stock product that was never offered is still not collected
-    from parsers.normalizer import SkipOffer
-
-    gone.mpn = "NEW-1"
-    with pytest.raises(SkipOffer):
-        parser.normalize(gone)
-    assert fresh.id
-
-
 def test_stale_running_run_is_closed_and_does_not_block(db, client, admin_headers) -> None:
     stuck = ParserRun(store="dns", status="running", started_at=datetime.now(UTC) - timedelta(hours=5))
-    alive = ParserRun(store="ozon", status="running", started_at=datetime.now(UTC) - timedelta(minutes=5))
+    alive = ParserRun(store="regard", status="running", started_at=datetime.now(UTC) - timedelta(minutes=5))
     db.add_all([stuck, alive])
     db.commit()
 

@@ -11,7 +11,7 @@ from app.config import Settings
 from parsers.citilink.parser import CitilinkParser
 from parsers.dns.parser import DnsParser
 from parsers.http import Fetcher, FetchError
-from parsers.ozon.parser import OzonParser
+from parsers.regard.parser import RegardParser
 from parsers.stealth import build_stealth
 
 
@@ -23,7 +23,11 @@ def test_evasion_set_drops_what_throws_in_obscura() -> None:
     assert "webdriver" in stealth.script_payload
 
 
-@pytest.mark.parametrize("parser_cls", [DnsParser, CitilinkParser, OzonParser])
+def test_regard_needs_no_browser() -> None:
+    assert RegardParser.needs_browser is False
+
+
+@pytest.mark.parametrize("parser_cls", [DnsParser, CitilinkParser])
 def test_browser_parsers_use_configured_cdp(db, parser_cls) -> None:
     assert parser_cls.needs_browser
     fetcher = parser_cls(db, settings=Settings(parser_cdp_url="http://127.0.0.1:9222")).fetcher

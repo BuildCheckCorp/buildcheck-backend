@@ -6,7 +6,7 @@
     "specs": {"supported_sockets": ["LGA1200", "LGA115x"], "height_mm": 37, "type": "air"},
     "offers": [
       {"store": "dns", "price": 5499, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=NH-L9i"},
-      {"store": "ozon", "price": 5290, "in_stock": true, "url": "https://www.ozon.ru/search/?text=NH-L9i", "seller": "OZON"}
+      {"store": "regard","price": 5290, "in_stock": true, "url": "https://www.regard.ru/catalog?search=NH-L9i"}
     ]
   },
   {
@@ -17,7 +17,7 @@
     "offers": [
       {"store": "dns", "price": 5999, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=NH-L9i-17xx"},
       {"store": "citilink", "price": 6190, "in_stock": true, "url": "https://www.citilink.ru/search/?text=NH-L9i-17xx"},
-      {"store": "ozon", "price": 5790, "in_stock": true, "url": "https://www.ozon.ru/search/?text=NH-L9i-17xx", "seller": "OZON"}
+      {"store": "regard","price": 5790, "in_stock": true, "url": "https://www.regard.ru/catalog?search=NH-L9i-17xx"}
     ]
   },
   {
@@ -38,7 +38,7 @@
     "offers": [
       {"store": "dns", "price": 2999, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=R-AK400-BKNNMN-G-1"},
       {"store": "citilink", "price": 3090, "in_stock": true, "url": "https://www.citilink.ru/search/?text=R-AK400-BKNNMN-G-1"},
-      {"store": "ozon", "price": 2890, "in_stock": true, "url": "https://www.ozon.ru/search/?text=R-AK400-BKNNMN-G-1", "seller": "OZON"}
+      {"store": "regard","price": 2890, "in_stock": true, "url": "https://www.regard.ru/catalog?search=R-AK400-BKNNMN-G-1"}
     ]
   },
   {
@@ -49,7 +49,7 @@
     "offers": [
       {"store": "dns", "price": 3499, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=ACFRE00123A"},
       {"store": "citilink", "price": 3590, "in_stock": true, "url": "https://www.citilink.ru/search/?text=ACFRE00123A"},
-      {"store": "ozon", "price": 3350, "in_stock": true, "url": "https://www.ozon.ru/search/?text=ACFRE00123A", "seller": "OZON"}
+      {"store": "regard","price": 3350, "in_stock": true, "url": "https://www.regard.ru/catalog?search=ACFRE00123A"}
     ]
   },
   {
@@ -60,7 +60,7 @@
     "offers": [
       {"store": "dns", "price": 5499, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=R-AK620-BKNNMT-G"},
       {"store": "citilink", "price": 5690, "in_stock": false, "url": "https://www.citilink.ru/search/?text=R-AK620-BKNNMT-G"},
-      {"store": "ozon", "price": 5290, "in_stock": true, "url": "https://www.ozon.ru/search/?text=R-AK620-BKNNMT-G", "seller": "OZON"}
+      {"store": "regard","price": 5290, "in_stock": true, "url": "https://www.regard.ru/catalog?search=R-AK620-BKNNMT-G"}
     ]
   },
   {
@@ -71,7 +71,7 @@
     "offers": [
       {"store": "dns", "price": 14999, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=NH-D15%20G2"},
       {"store": "citilink", "price": 15490, "in_stock": true, "url": "https://www.citilink.ru/search/?text=NH-D15%20G2"},
-      {"store": "ozon", "price": 14590, "in_stock": true, "url": "https://www.ozon.ru/search/?text=NH-D15%20G2", "seller": "OZON"}
+      {"store": "regard","price": 14590, "in_stock": true, "url": "https://www.regard.ru/catalog?search=NH-D15%20G2"}
     ]
   },
   {
@@ -82,7 +82,7 @@
     "offers": [
       {"store": "dns", "price": 10999, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=BK036"},
       {"store": "citilink", "price": 11290, "in_stock": true, "url": "https://www.citilink.ru/search/?text=BK036"},
-      {"store": "ozon", "price": 10690, "in_stock": true, "url": "https://www.ozon.ru/search/?text=BK036", "seller": "OZON"}
+      {"store": "regard","price": 10690, "in_stock": true, "url": "https://www.regard.ru/catalog?search=BK036"}
     ]
   },
   {
@@ -93,7 +93,7 @@
     "offers": [
       {"store": "dns", "price": 7499, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=R-LS520-BKNNMM-G-1"},
       {"store": "citilink", "price": 7690, "in_stock": true, "url": "https://www.citilink.ru/search/?text=R-LS520-BKNNMM-G-1"},
-      {"store": "ozon", "price": 7290, "in_stock": true, "url": "https://www.ozon.ru/search/?text=R-LS520-BKNNMM-G-1", "seller": "OZON"}
+      {"store": "regard","price": 7290, "in_stock": true, "url": "https://www.regard.ru/catalog?search=R-LS520-BKNNMM-G-1"}
     ]
   },
   {
@@ -103,7 +103,7 @@
     "specs": {"supported_sockets": ["LGA1851", "LGA1700", "AM5", "AM4"], "height_mm": 68, "type": "aio", "radiator_mm": 360},
     "offers": [
       {"store": "citilink", "price": 12290, "in_stock": true, "url": "https://www.citilink.ru/search/?text=ACFRE00180A"},
-      {"store": "ozon", "price": 11790, "in_stock": true, "url": "https://www.ozon.ru/search/?text=ACFRE00180A", "seller": "OZON"}
+      {"store": "regard","price": 11790, "in_stock": true, "url": "https://www.regard.ru/catalog?search=ACFRE00180A"}
     ]
   }
 ]

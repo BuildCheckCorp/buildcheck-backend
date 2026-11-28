@@ -14,9 +14,8 @@ from sqlalchemy.orm import Session
 
 from app.db import Base, SessionLocal, engine
 from app.main import app
-from app.models import Component, Offer, TrustedSeller
+from app.models import Component, Offer
 from app.schemas.specs import validate_specs
-from app.services.prices import normalize_seller
 from parsers.normalizer import normalize_mpn
 from seed.load import ensure_categories, ensure_rules
 
@@ -33,7 +32,6 @@ def _clean_database() -> Iterator[None]:
     with SessionLocal() as session:
         ensure_categories(session)
         ensure_rules(session)
-        session.add(TrustedSeller(name="OZON", name_normalized=normalize_seller("OZON")))
         session.commit()
     yield
 
@@ -91,7 +89,6 @@ def make_component(db: Session) -> Callable[..., Component]:
         model: str | None = None,
         mpn: str | None = None,
         prices: dict[str, float | tuple[float, bool]] | None = None,
-        seller: str | None = "OZON",
         demo: bool = False,
         **spec_overrides: Any,
     ) -> Component:
@@ -108,7 +105,7 @@ def make_component(db: Session) -> Callable[..., Component]:
             is_demo=demo,
         )
         for store, value in (
-            prices if prices is not None else {"dns": 10000, "citilink": 10500, "ozon": 9900}
+            prices if prices is not None else {"dns": 10000, "citilink": 10500, "regard": 9900}
         ).items():
             price, in_stock = value if isinstance(value, tuple) else (value, True)
             component.offers.append(
@@ -117,7 +114,6 @@ def make_component(db: Session) -> Callable[..., Component]:
                     price=Decimal(str(price)),
                     in_stock=in_stock,
                     url=f"https://example.test/{store}/{mpn}",
-                    seller=seller if store == "ozon" else None,
                     is_demo=demo,
                 )
             )

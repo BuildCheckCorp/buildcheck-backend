@@ -6,7 +6,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 CategoryCode = Literal["cpu", "motherboard", "ram", "gpu", "psu", "case", "cooler", "storage"]
-StoreCode = Literal["dns", "citilink", "ozon"]
+StoreCode = Literal["dns", "citilink", "regard"]
 SortOrder = Literal["price_asc", "price_desc", "name"]
 
 
@@ -23,7 +23,6 @@ class OfferOut(BaseModel):
     price: float
     in_stock: bool
     url: str
-    seller: str | None = None
     is_demo: bool
     updated_at: datetime
 

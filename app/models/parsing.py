@@ -21,7 +21,7 @@ RUN_TRIGGERS = ("schedule", "manual", "import", "catalog")
 class ParserRun(Base):
     __tablename__ = "parser_runs"
     __table_args__ = (
-        CheckConstraint("store IN ('dns', 'citilink', 'ozon')", name="ck_parser_runs_store"),
+        CheckConstraint("store IN ('dns', 'citilink', 'regard')", name="ck_parser_runs_store"),
         CheckConstraint(
             "status IN ('queued', 'running', 'success', 'partial', 'failed')",
             name="ck_parser_runs_status",
@@ -53,15 +53,3 @@ class ParserError(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     run: Mapped[ParserRun] = relationship(back_populates="errors")
-
-
-class TrustedSeller(Base):
-    """Ozon sellers whose offers are allowed into the price table."""
-
-    __tablename__ = "trusted_sellers"
-
-    id: Mapped[int] = mapped_column(primary_key=True)
-    name: Mapped[str] = mapped_column(String(200), unique=True)
-    # Lower-cased, whitespace-collapsed name used for matching.
-    name_normalized: Mapped[str] = mapped_column(String(200), unique=True, index=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

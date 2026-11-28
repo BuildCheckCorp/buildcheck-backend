@@ -7,7 +7,7 @@
     "offers": [
       {"store": "dns", "price": 31999, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=GV-N4060WF2OC-8GD"},
       {"store": "citilink", "price": 32790, "in_stock": true, "url": "https://www.citilink.ru/search/?text=GV-N4060WF2OC-8GD"},
-      {"store": "ozon", "price": 30990, "in_stock": true, "url": "https://www.ozon.ru/search/?text=GV-N4060WF2OC-8GD", "seller": "OZON"}
+      {"store": "regard","price": 30990, "in_stock": true, "url": "https://www.regard.ru/catalog?search=GV-N4060WF2OC-8GD"}
     ]
   },
   {
@@ -18,7 +18,7 @@
     "offers": [
       {"store": "dns", "price": 32499, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=RTX%204060%20VENTUS%202X%20BLACK%208G%20OC"},
       {"store": "citilink", "price": 33290, "in_stock": true, "url": "https://www.citilink.ru/search/?text=RTX%204060%20VENTUS%202X%20BLACK%208G%20OC"},
-      {"store": "ozon", "price": 31690, "in_stock": true, "url": "https://www.ozon.ru/search/?text=RTX%204060%20VENTUS%202X%20BLACK%208G%20OC", "seller": "OZON"}
+      {"store": "regard","price": 31690, "in_stock": true, "url": "https://www.regard.ru/catalog?search=RTX%204060%20VENTUS%202X%20BLACK%208G%20OC"}
     ]
   },
   {
@@ -29,7 +29,7 @@
     "offers": [
       {"store": "dns", "price": 28999, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=11324-01-20G"},
       {"store": "citilink", "price": 29690, "in_stock": false, "url": "https://www.citilink.ru/search/?text=11324-01-20G"},
-      {"store": "ozon", "price": 28190, "in_stock": true, "url": "https://www.ozon.ru/search/?text=11324-01-20G", "seller": "OZON"}
+      {"store": "regard","price": 28190, "in_stock": true, "url": "https://www.regard.ru/catalog?search=11324-01-20G"}
     ]
   },
   {
@@ -40,7 +40,7 @@
     "offers": [
       {"store": "dns", "price": 59999, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=G5070-12V2C"},
       {"store": "citilink", "price": 61490, "in_stock": true, "url": "https://www.citilink.ru/search/?text=G5070-12V2C"},
-      {"store": "ozon", "price": 58490, "in_stock": true, "url": "https://www.ozon.ru/search/?text=G5070-12V2C", "seller": "OZON"}
+      {"store": "regard","price": 58490, "in_stock": true, "url": "https://www.regard.ru/catalog?search=G5070-12V2C"}
     ]
   },
   {
@@ -51,7 +51,7 @@
     "offers": [
       {"store": "dns", "price": 52999, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=11330-02-20G"},
       {"store": "citilink", "price": 54290, "in_stock": true, "url": "https://www.citilink.ru/search/?text=11330-02-20G"},
-      {"store": "ozon", "price": 51690, "in_stock": true, "url": "https://www.ozon.ru/search/?text=11330-02-20G", "seller": "OZON"}
+      {"store": "regard","price": 51690, "in_stock": true, "url": "https://www.regard.ru/catalog?search=11330-02-20G"}
     ]
   },
   {
@@ -62,7 +62,7 @@
     "offers": [
       {"store": "dns", "price": 109999, "in_stock": false, "url": "https://www.dns-shop.ru/search/?q=11322-01-40G"},
       {"store": "citilink", "price": 112490, "in_stock": true, "url": "https://www.citilink.ru/search/?text=11322-01-40G"},
-      {"store": "ozon", "price": 106990, "in_stock": true, "url": "https://www.ozon.ru/search/?text=11322-01-40G", "seller": "OZON"}
+      {"store": "regard","price": 106990, "in_stock": true, "url": "https://www.regard.ru/catalog?search=11322-01-40G"}
     ]
   },
   {
@@ -73,7 +73,7 @@
     "offers": [
       {"store": "dns", "price": 219999, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=GV-N4090GAMING%20OC-24GD"},
       {"store": "citilink", "price": 225990, "in_stock": true, "url": "https://www.citilink.ru/search/?text=GV-N4090GAMING%20OC-24GD"},
-      {"store": "ozon", "price": 214990, "in_stock": true, "url": "https://www.ozon.ru/search/?text=GV-N4090GAMING%20OC-24GD", "seller": "OZON"}
+      {"store": "regard","price": 214990, "in_stock": true, "url": "https://www.regard.ru/catalog?search=GV-N4090GAMING%20OC-24GD"}
     ]
   },
   {
@@ -84,7 +84,7 @@
     "offers": [
       {"store": "dns", "price": 259999, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=ROG-STRIX-RTX4090-O24G-GAMING"},
       {"store": "citilink", "price": 266490, "in_stock": true, "url": "https://www.citilink.ru/search/?text=ROG-STRIX-RTX4090-O24G-GAMING"},
-      {"store": "ozon", "price": 254990, "in_stock": false, "url": "https://www.ozon.ru/search/?text=ROG-STRIX-RTX4090-O24G-GAMING", "seller": "OZON"}
+      {"store": "regard","price": 254990, "in_stock": false, "url": "https://www.regard.ru/catalog?search=ROG-STRIX-RTX4090-O24G-GAMING"}
     ]
   },
   {
@@ -94,7 +94,7 @@
     "specs": {"length_mm": 359, "tdp": 575, "recommended_psu": 1000, "slots": 3.5, "power_connector": "12V-2x6", "vram_gb": 32},
     "offers": [
       {"store": "dns", "price": 289999, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=G5090-32GTC"},
-      {"store": "ozon", "price": 284990, "in_stock": true, "url": "https://www.ozon.ru/search/?text=G5090-32GTC", "seller": "OZON"}
+      {"store": "regard","price": 284990, "in_stock": true, "url": "https://www.regard.ru/catalog?search=G5090-32GTC"}
     ]
   }
 ]

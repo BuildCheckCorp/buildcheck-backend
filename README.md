@@ -2,7 +2,7 @@
 
 REST API, compatibility engine and store parsers of **BuildCheck** — a PC configurator
 for the Russian market that checks part compatibility and compares prices from DNS,
-Citilink and Ozon.
+Citilink and Regard.
 
 Python 3.12 · FastAPI · Pydantic v2 · SQLAlchemy 2 · Alembic · PostgreSQL 16 ·
 Requests + BeautifulSoup + Playwright · APScheduler. Dependencies are managed with
@@ -32,15 +32,17 @@ architecture description live in `buildcheck-infra/docs`.
 app/
   main.py, config.py, db.py, security.py, errors.py
   models/       ORM: users, refresh_tokens, categories, components, offers, builds,
-                build_items, compat_rules, parser_runs, parser_errors, trusted_sellers
+                build_items, compat_rules, parser_runs, parser_errors
   schemas/      Pydantic models; specs.py = typed characteristics per category
   compat/       compatibility engine: base.py, engine.py, rules/ (25 rules)
   services/     users, catalog, prices, compat, builds, recommendations, admin
   api/          routers + dependencies + rate limiter
 parsers/        base.py, http.py, normalizer.py, registry.py, scheduler.py, run.py,
-                dns/, citilink/, ozon/
-seed/           catalog/*.json (82 components), reference_builds.json, trusted_sellers.json, load.py
-alembic/        migrations
+                dns/, citilink/, regard/
+seed/           catalog/*.json (82 demo components), reference_builds.json, load.py
+                (real components are added by parsers/dns/catalog_import.py, see below)
+alembic/        migrations (0002_regard_replaces_ozon: drops the old Ozon offers and runs,
+                offers.seller and trusted_sellers; store codes dns / citilink / regard)
 scripts/        export_openapi.py
 tests/          pytest; fixtures/ = saved HTML pages for parser tests
 ```
@@ -68,14 +70,16 @@ What is covered:
 | `tests/test_catalog.py` | search, filters by brand / price / stock / characteristics, sorting, facets |
 | `tests/test_configurator.py` | compatibility check, price table and totals, recommendations, response time |
 | `tests/test_builds.py` | build CRUD, items, replace, privacy between users, public links |
-| `tests/test_admin.py` | access control, parser queue and journal, rules, trusted sellers |
+| `tests/test_admin.py` | access control, parser queue and journal, rules, price import |
 | `tests/parsers/test_parsers.py` | normalizer, three store parsers on HTML fixtures, robots.txt, rate limit, scheduler |
 | `tests/test_regressions.py` | defects found in code review |
 
 Parser tests never touch the network. Fixtures: `citilink/category_processory.html` is a
-real page reduced to the product grid; `dns/blocked_403.html` and `ozon/blocked_403.html`
-are real anti-bot responses; `dns/catalog_processory.html` and `ozon/search_results.html`
-are synthetic (marked as such inside), because those stores refuse automated clients.
+real page reduced to the product grid; `regard/search_ryzen_5_5600.html` and
+`regard/search_nothing_found.html` are real Regard search pages (27.11) reduced to the
+`__NEXT_DATA__` listing state; `dns/blocked_403.html` is a real anti-bot response;
+`dns/catalog_processory.html` is synthetic (marked as such inside), because DNS refuses
+automated clients.
 
 ## Configuration
 
@@ -91,11 +95,11 @@ Environment variables (see `.env.example`):
 | `AUTH_RATE_LIMIT_PER_MINUTE` | 20 | login / registration attempts per client address |
 | `CORS_ORIGINS` | localhost + desktop | comma-separated allowed origins |
 | `SEED_ON_START` | `true` | load the demo catalogue |
-| `PARSER_RESPECT_ROBOTS` | `false` | obey robots.txt (off: Ozon hides even robots.txt behind its anti-bot page) |
+| `PARSER_RESPECT_ROBOTS` | `false` | obey robots.txt (off: the stores' robots.txt close search pages, e.g. Regard `Disallow: *?search=*`) |
 | `PARSER_DELAY_SECONDS` | 3 | pause between requests to one site |
 | `PARSER_TIMEOUT_SECONDS` | 20 | page load timeout |
 | `PARSER_MAX_PAGES_PER_RUN` | 100 | page budget of one store update |
-| `PARSER_USE_BROWSER` | `true` | render JS-driven stores in Obscura (with stealth evasions); off = plain HTTP |
+| `PARSER_USE_BROWSER` | `true` | render JS-driven stores in Obscura (with stealth evasions); off = plain HTTP (Regard always uses plain HTTP) |
 | `PARSER_OBSCURA_PATH` | `obscura` | Obscura binary the parser starts for each run (shipped in the image) |
 | `PARSER_CDP_URL` | empty | connect to an already running Obscura instead of starting one |
 | `PARSER_USER_AGENT` | empty | User-Agent override |
@@ -154,7 +158,7 @@ loader validates the catalogue against it.
 
 `parsers/feed.py` (`FeedImporter`) loads a store's prices from a CSV or YML file through
 the same normalize → save pipeline as the parsers; the run appears in the journal with
-trigger `import`. Used for stores that block automated clients (DNS, Ozon) when a price
+trigger `import`. Used for stores that block automated clients (DNS) when a price
 list is obtained legitimately. Admin API: `POST /api/admin/prices/import` (multipart:
 `store`, `file`, up to 10 MB). CLI: `python -m parsers.feed <store> <file>`. Format details
 are in the module docstring; an example is `seed/examples/price-import-example.csv`.
@@ -201,7 +205,15 @@ separate components sharing `variant_group` in the file. Added components are re
 - at most one request per `PARSER_DELAY_SECONDS` to a site; robots.txt is ignored unless
   `PARSER_RESPECT_ROBOTS=true`;
 - HTTP 429 is honoured: pause (`Retry-After`, default 30 s), longer interval, one retry;
-- only price, availability, link and (Ozon) seller are stored — no descriptions, no images;
-- Ozon: only new, in-stock offers from sellers listed in `trusted_sellers`;
+- only price, availability and link are stored — no descriptions, no images;
+- only new items are taken: `Normalizer.normalize` skips an offer marked as not new
+  ("товар не новый") for every store and for file imports;
+- Regard (`parsers/regard/parser.py`, plain HTTP, no browser): one search per catalogue
+  component (`https://www.regard.ru/catalog?search=<brand model>`), stalest prices first;
+  products are read from the Next.js state `<script id="__NEXT_DATA__">`
+  (`props.initialState.listing.data[*].pages[*].data`: `title`, `vendor`, `vendorcode`,
+  `price`, `show_flag` = 1 in stock); composite part numbers (`A/B`, `X(BOX/CBX)`) are split
+  by `vendor_codes()`; products without a price (archived) and "уценка" / "б/у" titles are
+  skipped; a search that finds nothing is not an error;
 - a store that blocks the parser gets a `failed` run with the reason in `parser_errors`,
   and its last saved prices stay.

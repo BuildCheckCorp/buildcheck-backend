@@ -7,7 +7,7 @@
     "offers": [
       {"store": "dns", "price": 18499, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=100-100000593WOF"},
       {"store": "citilink", "price": 18990, "in_stock": true, "url": "https://www.citilink.ru/search/?text=100-100000593WOF"},
-      {"store": "ozon", "price": 17890, "in_stock": true, "url": "https://www.ozon.ru/search/?text=100-100000593WOF", "seller": "OZON"}
+      {"store": "regard","price": 17890, "in_stock": true, "url": "https://www.regard.ru/catalog?search=100-100000593WOF"}
     ]
   },
   {
@@ -18,7 +18,7 @@
     "offers": [
       {"store": "dns", "price": 16899, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=100-100001015BOX"},
       {"store": "citilink", "price": 17390, "in_stock": false, "url": "https://www.citilink.ru/search/?text=100-100001015BOX"},
-      {"store": "ozon", "price": 16450, "in_stock": true, "url": "https://www.ozon.ru/search/?text=100-100001015BOX", "seller": "OZON"}
+      {"store": "regard","price": 16450, "in_stock": true, "url": "https://www.regard.ru/catalog?search=100-100001015BOX"}
     ]
   },
   {
@@ -29,7 +29,7 @@
     "offers": [
       {"store": "dns", "price": 38499, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=100-100000910WOF"},
       {"store": "citilink", "price": 39490, "in_stock": true, "url": "https://www.citilink.ru/search/?text=100-100000910WOF"},
-      {"store": "ozon", "price": 37290, "in_stock": true, "url": "https://www.ozon.ru/search/?text=100-100000910WOF", "seller": "OZON"}
+      {"store": "regard","price": 37290, "in_stock": true, "url": "https://www.regard.ru/catalog?search=100-100000910WOF"}
     ]
   },
   {
@@ -40,7 +40,7 @@
     "offers": [
       {"store": "dns", "price": 21499, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=100-100001405WOF"},
       {"store": "citilink", "price": 21990, "in_stock": true, "url": "https://www.citilink.ru/search/?text=100-100001405WOF"},
-      {"store": "ozon", "price": 20790, "in_stock": true, "url": "https://www.ozon.ru/search/?text=100-100001405WOF", "seller": "OZON"}
+      {"store": "regard","price": 20790, "in_stock": true, "url": "https://www.regard.ru/catalog?search=100-100001405WOF"}
     ]
   },
   {
@@ -51,7 +51,7 @@
     "offers": [
       {"store": "dns", "price": 49999, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=100-100001084WOF"},
       {"store": "citilink", "price": 51490, "in_stock": true, "url": "https://www.citilink.ru/search/?text=100-100001084WOF"},
-      {"store": "ozon", "price": 48690, "in_stock": false, "url": "https://www.ozon.ru/search/?text=100-100001084WOF", "seller": "OZON"}
+      {"store": "regard","price": 48690, "in_stock": false, "url": "https://www.regard.ru/catalog?search=100-100001084WOF"}
     ]
   },
   {
@@ -72,7 +72,7 @@
     "offers": [
       {"store": "dns", "price": 9899, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=100-100000927BOX"},
       {"store": "citilink", "price": 10190, "in_stock": true, "url": "https://www.citilink.ru/search/?text=100-100000927BOX"},
-      {"store": "ozon", "price": 9590, "in_stock": true, "url": "https://www.ozon.ru/search/?text=100-100000927BOX", "seller": "OZON"}
+      {"store": "regard","price": 9590, "in_stock": true, "url": "https://www.regard.ru/catalog?search=100-100000927BOX"}
     ]
   },
   {
@@ -83,7 +83,7 @@
     "offers": [
       {"store": "dns", "price": 19899, "in_stock": false, "url": "https://www.dns-shop.ru/search/?q=100-100001503WOF"},
       {"store": "citilink", "price": 20490, "in_stock": true, "url": "https://www.citilink.ru/search/?text=100-100001503WOF"},
-      {"store": "ozon", "price": 19290, "in_stock": true, "url": "https://www.ozon.ru/search/?text=100-100001503WOF", "seller": "OZON"}
+      {"store": "regard","price": 19290, "in_stock": true, "url": "https://www.regard.ru/catalog?search=100-100001503WOF"}
     ]
   },
   {
@@ -104,7 +104,7 @@
     "offers": [
       {"store": "dns", "price": 15899, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=BX8071513400F"},
       {"store": "citilink", "price": 16290, "in_stock": true, "url": "https://www.citilink.ru/search/?text=BX8071513400F"},
-      {"store": "ozon", "price": 15390, "in_stock": true, "url": "https://www.ozon.ru/search/?text=BX8071513400F", "seller": "OZON"}
+      {"store": "regard","price": 15390, "in_stock": true, "url": "https://www.regard.ru/catalog?search=BX8071513400F"}
     ]
   },
   {
@@ -115,7 +115,7 @@
     "offers": [
       {"store": "dns", "price": 25899, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=BX8071514600K"},
       {"store": "citilink", "price": 26490, "in_stock": true, "url": "https://www.citilink.ru/search/?text=BX8071514600K"},
-      {"store": "ozon", "price": 25190, "in_stock": true, "url": "https://www.ozon.ru/search/?text=BX8071514600K", "seller": "Ситилинк Доставка"}
+      {"store": "regard","price": 25190, "in_stock": true, "url": "https://www.regard.ru/catalog?search=BX8071514600K"}
     ]
   },
   {
@@ -126,7 +126,7 @@
     "offers": [
       {"store": "dns", "price": 34999, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=BX8071514700K"},
       {"store": "citilink", "price": 35990, "in_stock": false, "url": "https://www.citilink.ru/search/?text=BX8071514700K"},
-      {"store": "ozon", "price": 33990, "in_stock": true, "url": "https://www.ozon.ru/search/?text=BX8071514700K", "seller": "OZON"}
+      {"store": "regard","price": 33990, "in_stock": true, "url": "https://www.regard.ru/catalog?search=BX8071514700K"}
     ]
   },
   {
@@ -137,7 +137,7 @@
     "offers": [
       {"store": "dns", "price": 24999, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=BX80768245K"},
       {"store": "citilink", "price": 25490, "in_stock": true, "url": "https://www.citilink.ru/search/?text=BX80768245K"},
-      {"store": "ozon", "price": 24290, "in_stock": true, "url": "https://www.ozon.ru/search/?text=BX80768245K", "seller": "OZON"}
+      {"store": "regard","price": 24290, "in_stock": true, "url": "https://www.regard.ru/catalog?search=BX80768245K"}
     ]
   },
   {
@@ -148,7 +148,7 @@
     "offers": [
       {"store": "dns", "price": 34499, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=BX80768265K"},
       {"store": "citilink", "price": 35290, "in_stock": true, "url": "https://www.citilink.ru/search/?text=BX80768265K"},
-      {"store": "ozon", "price": 33590, "in_stock": true, "url": "https://www.ozon.ru/search/?text=BX80768265K", "seller": "OZON"}
+      {"store": "regard","price": 33590, "in_stock": true, "url": "https://www.regard.ru/catalog?search=BX80768265K"}
     ]
   }
 ]

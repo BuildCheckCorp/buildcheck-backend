@@ -22,7 +22,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db import Base
 
 CATEGORY_CODES = ("cpu", "motherboard", "ram", "gpu", "psu", "case", "cooler", "storage")
-STORES = ("dns", "citilink", "ozon")
+STORES = ("dns", "citilink", "regard")
 
 
 class Category(Base):
@@ -70,7 +70,7 @@ class Offer(Base):
     __tablename__ = "offers"
     __table_args__ = (
         UniqueConstraint("component_id", "store", name="uq_offers_component_store"),
-        CheckConstraint("store IN ('dns', 'citilink', 'ozon')", name="ck_offers_store"),
+        CheckConstraint("store IN ('dns', 'citilink', 'regard')", name="ck_offers_store"),
         CheckConstraint("price >= 0", name="ck_offers_price"),
     )
 
@@ -80,8 +80,6 @@ class Offer(Base):
     price: Mapped[Decimal] = mapped_column(Numeric(12, 2))
     in_stock: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
     url: Mapped[str] = mapped_column(String(1000))
-    # Marketplace seller name; only meaningful for Ozon.
-    seller: Mapped[str | None] = mapped_column(String(200))
     # True for seed prices that were never confirmed by a real parser run.
     is_demo: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

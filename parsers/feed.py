@@ -8,16 +8,15 @@ filled in by hand. Two formats are accepted:
   ``<yml_catalog><shop><offers><offer available="true"> <url/> <price/>
   <vendor/> <vendorCode/> <model/> <name/> </offer>...``
   ``vendorCode`` is the manufacturer part number. Optional ``<condition type="used"/>``
-  marks used items; an Ozon seller may be given as ``<seller>`` or
-  ``<param name="Продавец">``.
+  (or ``<param name="Состояние">``) marks used items.
 * **CSV** with a header row; delimiter ``;``, ``,`` or tab; UTF-8 or Windows-1251.
   Recognised columns (Russian or English names, any order):
   ``mpn`` / ``артикул``, ``brand`` / ``бренд``, ``model`` / ``модель``,
   ``title`` / ``название``, ``price`` / ``цена`` (required), ``in_stock`` / ``наличие``,
-  ``url`` / ``ссылка``, ``seller`` / ``продавец``, ``condition`` / ``состояние``.
+  ``url`` / ``ссылка``, ``condition`` / ``состояние``.
 
-Every row goes through the same normalizer as the parsers (match by MPN, then by
-brand + model) and, for Ozon, through the same rules (new, from a trusted seller).
+Every row goes through the same normalizer as the parsers (used items are skipped,
+then a match by MPN, then by brand + model).
 Rows that cannot be used are listed in the run journal with their row number.
 """
 
@@ -50,7 +49,7 @@ MAX_LOGGED_ROWS = 300
 SEARCH_URLS = {
     "dns": "https://www.dns-shop.ru/search/?q={}",
     "citilink": "https://www.citilink.ru/search/?text={}",
-    "ozon": "https://www.ozon.ru/search/?text={}",
+    "regard": "https://www.regard.ru/catalog?search={}",
 }
 
 COLUMN_ALIASES: dict[str, tuple[str, ...]] = {
@@ -72,7 +71,6 @@ COLUMN_ALIASES: dict[str, tuple[str, ...]] = {
     "price": ("price", "цена", "цена руб", "стоимость"),
     "in_stock": ("in_stock", "instock", "available", "наличие", "в наличии", "доступен"),
     "url": ("url", "link", "ссылка", "адрес"),
-    "seller": ("seller", "продавец"),
     "condition": ("condition", "состояние"),
 }
 _FALSE = {"0", "false", "нет", "no", "n", "отсутствует", "нет в наличии", "под заказ", "закончился"}
@@ -144,7 +142,6 @@ def parse_csv(text: str) -> list[RawOffer]:
                 mpn=values.get("mpn") or None,
                 price=values.get("price"),
                 in_stock=_is_true(values.get("in_stock")),
-                seller=values.get("seller") or None,
                 condition_new=_is_new(values.get("condition")),
                 source_ref=f"строка {row_number}",
             )
@@ -173,12 +170,9 @@ def parse_yml(content: bytes) -> list[RawOffer]:
             raise FeedError(f"в файле больше {MAX_ROWS} предложений")
         vendor, model = _text(offer, "vendor"), _text(offer, "model")
         name = _text(offer, "name") or " ".join(p for p in (_text(offer, "typePrefix"), vendor, model) if p)
-        seller = _text(offer, "seller")
         condition = ""
         for param in offer.findall("param"):
             label = (param.get("name") or "").strip().lower()
-            if label == "продавец" and not seller:
-                seller = (param.text or "").strip()
             if label in ("состояние", "condition"):
                 condition = (param.text or "").strip()
         condition_node = offer.find("condition")
@@ -194,7 +188,6 @@ def parse_yml(content: bytes) -> list[RawOffer]:
                 mpn=_text(offer, "vendorCode") or None,
                 price=_text(offer, "price") or None,
                 in_stock=_is_true(offer.get("available", "true")),
-                seller=seller or None,
                 condition_new=_is_new(condition),
                 source_ref=f"предложение {offer.get('id') or index}",
             )
@@ -225,11 +218,6 @@ class FeedImporter(BaseParser):
         super().__init__(db, settings=settings)
         self.store = store
         self._logged = 0
-        self._ozon: BaseParser | None = None
-        if store == "ozon":
-            from parsers.ozon.parser import OzonParser
-
-            self._ozon = OzonParser(db, normalizer=self.normalizer, settings=self.settings)
 
     def start_urls(self) -> list[str]:
         return []
@@ -243,7 +231,7 @@ class FeedImporter(BaseParser):
             query = raw.mpn or raw.title or f"{raw.brand or ''} {raw.model or ''}".strip()
             raw.url = SEARCH_URLS[self.store].format(quote(query))
         try:
-            return self._ozon.normalize(raw) if self._ozon else super().normalize(raw)
+            return super().normalize(raw)
         except (SkipOffer, NormalizationError) as exc:
             # In a file every unusable row is worth reporting (in a crawl it is just noise).
             prefix = f"{raw.source_ref}: " if raw.source_ref else ""
@@ -301,12 +289,12 @@ class FeedImporter(BaseParser):
 
 
 def main(argv: list[str]) -> int:
-    """python -m parsers.feed <dns|citilink|ozon> <file>"""
+    """python -m parsers.feed <dns|citilink|regard> <file>"""
     from app.db import SessionLocal
 
     logging.basicConfig(level=logging.INFO, format="%(levelname)s [%(name)s] %(message)s")
     if len(argv) != 3 or argv[1] not in SEARCH_URLS:
-        print("usage: python -m parsers.feed <dns|citilink|ozon> <file.csv|file.xml>", file=sys.stderr)
+        print("usage: python -m parsers.feed <dns|citilink|regard> <file.csv|file.xml>", file=sys.stderr)
         return 2
     with open(argv[2], "rb") as f:
         content = f.read()

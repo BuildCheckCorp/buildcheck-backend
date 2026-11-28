@@ -1,7 +1,7 @@
 from app.models.build import Build, BuildItem
 from app.models.catalog import CATEGORY_CODES, STORES, Category, Component, Offer
 from app.models.compat import SEVERITIES, CompatRule
-from app.models.parsing import RUN_STATUSES, RUN_TRIGGERS, ParserError, ParserRun, TrustedSeller
+from app.models.parsing import RUN_STATUSES, RUN_TRIGGERS, ParserError, ParserRun
 from app.models.user import ROLES, RefreshToken, User
 
 __all__ = [
@@ -20,6 +20,5 @@ __all__ = [
     "ParserError",
     "ParserRun",
     "RefreshToken",
-    "TrustedSeller",
     "User",
 ]

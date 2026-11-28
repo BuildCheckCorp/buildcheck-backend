@@ -222,7 +222,7 @@ class RawOffer:
     mpn: str | None = None
     price: str | int | float | Decimal | None = None
     in_stock: bool = True
-    seller: str | None = None
+    # False for used / refurbished items: they are skipped.
     condition_new: bool = True
     # Where the offer came from inside its source ("строка 12" of an imported file).
     source_ref: str | None = None
@@ -235,7 +235,6 @@ class NormalizedOffer:
     component_id: int
     price: Decimal
     in_stock: bool
-    seller: str | None
     matched_by: str  # "mpn" | "model"
 
 
@@ -244,7 +243,7 @@ class NormalizationError(ValueError):
 
 
 class SkipOffer(Exception):
-    """The offer is valid but not wanted (not in the catalogue, untrusted seller, used item)."""
+    """The offer is valid but not wanted (not in the catalogue, used item)."""
 
 
 class Normalizer:
@@ -386,19 +385,19 @@ class Normalizer:
             raise NormalizationError(f"не удалось разобрать цену: {raw.price!r}")
         if not raw.url or not raw.url.startswith(("http://", "https://")):
             raise NormalizationError("у предложения нет ссылки на товар")
+        if not raw.condition_new:
+            raise SkipOffer("товар не новый")
         match = self.find_component(raw.mpn, raw.brand, raw.model, raw.title)
         if match is None:
             name = raw.mpn or raw.title or f"{raw.brand} {raw.model}"
             raise SkipOffer(f"товара нет в каталоге: {name}")
         component_id, matched_by = match
-        seller = " ".join(raw.seller.split()) if raw.seller else None
         return NormalizedOffer(
             store=raw.store,
             url=raw.url[:1000],
             component_id=component_id,
             price=price,
             in_stock=bool(raw.in_stock),
-            seller=seller,
             matched_by=matched_by,
         )
 

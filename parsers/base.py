@@ -141,7 +141,6 @@ class BaseParser(ABC):
         row.price = offer.price
         row.in_stock = offer.in_stock
         row.url = offer.url
-        row.seller = offer.seller
         row.is_demo = False
         row.updated_at = datetime.now(UTC)
         self.db.flush()
@@ -165,7 +164,7 @@ class BaseParser(ABC):
         run.errors_count = 0
         self.db.commit()
 
-        # Best offer saved per component in this run: several cards (sellers, OEM/BOX
+        # Best offer saved per component in this run: several cards (OEM/BOX
         # variants, repeated listings) may match one component; the last one must not win.
         self._best: dict[int, tuple[bool, Decimal]] = {}
         pages_ok = 0

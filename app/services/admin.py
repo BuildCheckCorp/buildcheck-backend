@@ -4,14 +4,12 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import and_, case, func, or_, select
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
 from app.compat.rules import ALL_RULES
 from app.errors import ConflictError, NotFoundError, ValidationFailed
-from app.models import STORES, CompatRule, Offer, ParserRun, TrustedSeller
+from app.models import STORES, CompatRule, Offer, ParserRun
 from app.schemas.admin import ParserRunOut, RuleOut, StoreStatus
-from app.services.prices import normalize_seller
 
 RULE_CLASSES = {rule.code: rule for rule in ALL_RULES}
 ACTIVE_STATUSES = ("queued", "running")
@@ -190,28 +188,3 @@ class AdminService:
                     raise ValidationFailed(f"Параметр «{key}» вне допустимого диапазона")
             clean[key] = value
         return clean
-
-    # ---- trusted sellers ----
-
-    def list_sellers(self) -> list[TrustedSeller]:
-        return list(self.db.scalars(select(TrustedSeller).order_by(TrustedSeller.name)))
-
-    def add_seller(self, name: str) -> TrustedSeller:
-        normalized = normalize_seller(name)
-        if not normalized:
-            raise ValidationFailed("Укажите название продавца")
-        seller = TrustedSeller(name=" ".join(name.split()), name_normalized=normalized)
-        self.db.add(seller)
-        try:
-            self.db.commit()
-        except IntegrityError as exc:
-            self.db.rollback()
-            raise ConflictError("Такой продавец уже есть в списке") from exc
-        return seller
-
-    def remove_seller(self, seller_id: int) -> None:
-        seller = self.db.get(TrustedSeller, seller_id)
-        if not seller:
-            raise NotFoundError("Продавец не найден")
-        self.db.delete(seller)
-        self.db.commit()

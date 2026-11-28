@@ -7,7 +7,7 @@
     "offers": [
       {"store": "dns", "price": 3999, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=CMK16GX4M2B3200C16"},
       {"store": "citilink", "price": 4090, "in_stock": true, "url": "https://www.citilink.ru/search/?text=CMK16GX4M2B3200C16"},
-      {"store": "ozon", "price": 3850, "in_stock": true, "url": "https://www.ozon.ru/search/?text=CMK16GX4M2B3200C16", "seller": "OZON"}
+      {"store": "regard","price": 3850, "in_stock": true, "url": "https://www.regard.ru/catalog?search=CMK16GX4M2B3200C16"}
     ]
   },
   {
@@ -18,7 +18,7 @@
     "offers": [
       {"store": "dns", "price": 6999, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=CMK32GX4M2E3200C16"},
       {"store": "citilink", "price": 7190, "in_stock": true, "url": "https://www.citilink.ru/search/?text=CMK32GX4M2E3200C16"},
-      {"store": "ozon", "price": 6790, "in_stock": true, "url": "https://www.ozon.ru/search/?text=CMK32GX4M2E3200C16", "seller": "OZON"}
+      {"store": "regard","price": 6790, "in_stock": true, "url": "https://www.regard.ru/catalog?search=CMK32GX4M2E3200C16"}
     ]
   },
   {
@@ -29,7 +29,7 @@
     "offers": [
       {"store": "dns", "price": 7999, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=F4-3200C16Q-32GVKB"},
       {"store": "citilink", "price": 8190, "in_stock": false, "url": "https://www.citilink.ru/search/?text=F4-3200C16Q-32GVKB"},
-      {"store": "ozon", "price": 7690, "in_stock": true, "url": "https://www.ozon.ru/search/?text=F4-3200C16Q-32GVKB", "seller": "OZON"}
+      {"store": "regard","price": 7690, "in_stock": true, "url": "https://www.regard.ru/catalog?search=F4-3200C16Q-32GVKB"}
     ]
   },
   {
@@ -40,7 +40,7 @@
     "offers": [
       {"store": "dns", "price": 3799, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=KF432C16BB1%2F16"},
       {"store": "citilink", "price": 3890, "in_stock": true, "url": "https://www.citilink.ru/search/?text=KF432C16BB1%2F16"},
-      {"store": "ozon", "price": 3650, "in_stock": true, "url": "https://www.ozon.ru/search/?text=KF432C16BB1%2F16", "seller": "OZON"}
+      {"store": "regard","price": 3650, "in_stock": true, "url": "https://www.regard.ru/catalog?search=KF432C16BB1%2F16"}
     ]
   },
   {
@@ -51,7 +51,7 @@
     "offers": [
       {"store": "dns", "price": 8999, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=KF556C40BBK2-32"},
       {"store": "citilink", "price": 9190, "in_stock": true, "url": "https://www.citilink.ru/search/?text=KF556C40BBK2-32"},
-      {"store": "ozon", "price": 8690, "in_stock": true, "url": "https://www.ozon.ru/search/?text=KF556C40BBK2-32", "seller": "OZON"}
+      {"store": "regard","price": 8690, "in_stock": true, "url": "https://www.regard.ru/catalog?search=KF556C40BBK2-32"}
     ]
   },
   {
@@ -62,7 +62,7 @@
     "offers": [
       {"store": "dns", "price": 10499, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=CMK32GX5M2B6000C30"},
       {"store": "citilink", "price": 10790, "in_stock": true, "url": "https://www.citilink.ru/search/?text=CMK32GX5M2B6000C30"},
-      {"store": "ozon", "price": 10190, "in_stock": true, "url": "https://www.ozon.ru/search/?text=CMK32GX5M2B6000C30", "seller": "OZON"}
+      {"store": "regard","price": 10190, "in_stock": true, "url": "https://www.regard.ru/catalog?search=CMK32GX5M2B6000C30"}
     ]
   },
   {
@@ -73,7 +73,7 @@
     "offers": [
       {"store": "dns", "price": 11999, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=F5-6000J3038F16GX2-TZ5NR"},
       {"store": "citilink", "price": 12390, "in_stock": true, "url": "https://www.citilink.ru/search/?text=F5-6000J3038F16GX2-TZ5NR"},
-      {"store": "ozon", "price": 11590, "in_stock": true, "url": "https://www.ozon.ru/search/?text=F5-6000J3038F16GX2-TZ5NR", "seller": "OZON"}
+      {"store": "regard","price": 11590, "in_stock": true, "url": "https://www.regard.ru/catalog?search=F5-6000J3038F16GX2-TZ5NR"}
     ]
   },
   {
@@ -84,7 +84,7 @@
     "offers": [
       {"store": "dns", "price": 10999, "in_stock": false, "url": "https://www.dns-shop.ru/search/?q=F5-6000J3038F16GX2-FX5"},
       {"store": "citilink", "price": 11290, "in_stock": true, "url": "https://www.citilink.ru/search/?text=F5-6000J3038F16GX2-FX5"},
-      {"store": "ozon", "price": 10690, "in_stock": true, "url": "https://www.ozon.ru/search/?text=F5-6000J3038F16GX2-FX5", "seller": "OZON"}
+      {"store": "regard","price": 10690, "in_stock": true, "url": "https://www.regard.ru/catalog?search=F5-6000J3038F16GX2-FX5"}
     ]
   },
   {
@@ -95,7 +95,7 @@
     "offers": [
       {"store": "dns", "price": 19999, "in_stock": true, "url": "https://www.dns-shop.ru/search/?q=CMK64GX5M2B6000C30"},
       {"store": "citilink", "price": 20590, "in_stock": true, "url": "https://www.citilink.ru/search/?text=CMK64GX5M2B6000C30"},
-      {"store": "ozon", "price": 19490, "in_stock": true, "url": "https://www.ozon.ru/search/?text=CMK64GX5M2B6000C30", "seller": "OZON"}
+      {"store": "regard","price": 19490, "in_stock": true, "url": "https://www.regard.ru/catalog?search=CMK64GX5M2B6000C30"}
     ]
   },
   {
@@ -105,7 +105,7 @@
     "specs": {"type": "DDR5", "modules": 2, "capacity": 64, "speed": 6000},
     "offers": [
       {"store": "citilink", "price": 19990, "in_stock": true, "url": "https://www.citilink.ru/search/?text=F5-6000J3040G32GX2-RS5K"},
-      {"store": "ozon", "price": 19290, "in_stock": true, "url": "https://www.ozon.ru/search/?text=F5-6000J3040G32GX2-RS5K", "seller": "OZON"}
+      {"store": "regard","price": 19290, "in_stock": true, "url": "https://www.regard.ru/catalog?search=F5-6000J3040G32GX2-RS5K"}
     ]
   }
 ]
