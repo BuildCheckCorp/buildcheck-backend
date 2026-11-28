@@ -26,10 +26,12 @@ from parsers.dns.listing import (
     BASE_URL,
     CARD_SELECTOR,
     CATEGORY_PATHS,
+    PRODUCT_BUY_SELECTOR,
     clean_title,
     page_number,
     page_url,
     parse_cards,
+    parse_product_page,
     search_url,
 )
 from parsers.normalizer import NormalizationError, NormalizedOffer, RawOffer, SkipOffer, search_query
@@ -46,7 +48,11 @@ class DnsParser(BaseParser):
     store = "dns"
     title = "DNS"
     needs_browser = True
-    wait_selector = f"{CARD_SELECTOR} .product-buy__price"
+    # A listing card's price, or the product page a single-result search redirects to.
+    wait_selector = (
+        f"{CARD_SELECTOR} .product-buy__price, {PRODUCT_BUY_SELECTOR} .product-buy__price,"
+        f" {PRODUCT_BUY_SELECTOR} .product-buy__price-wrap_not-avail"
+    )
     # Cards appended while the listing is scrolled get their price a moment later:
     # the page is complete when every card shows a price or "Нет в наличии".
     ready_condition = READY_CONDITION
@@ -61,8 +67,13 @@ class DnsParser(BaseParser):
         return [BASE_URL + path for path in CATEGORY_PATHS]
 
     def parse(self, html: str, url: str) -> list[RawOffer]:
+        cards = parse_cards(html)
+        if not cards:
+            # A search with exactly one result opens that product's page instead of a listing.
+            product = parse_product_page(html)
+            cards = [product] if product else []
         offers = []
-        for card in parse_cards(html):
+        for card in cards:
             if card.sold_out:
                 self._sold_out_urls.add(card.url)
             offers.append(

@@ -185,9 +185,36 @@ def mpn_aliases(mpn: str | None) -> list[str]:
     return aliases
 
 
+# Russian colour adjectives (any gender / number) -> the English word the catalogue uses:
+# the DNS catalogue import turns "черный" into "Black", store titles keep "черная", "белые".
+_RU_COLOURS = {
+    "черн": "black",
+    "бел": "white",
+    "сер": "gray",
+    "серебрист": "silver",
+    "розов": "pink",
+    "син": "blue",
+    "красн": "red",
+    "зелен": "green",
+}
+_RU_COLOUR = re.compile(r"^(черн|бел|серебрист|сер|розов|син|красн|зелен)(ый|ий|ая|яя|ое|ее|ые|ие)$")
+
+
+def _english_colour(token: str) -> str:
+    match = _RU_COLOUR.match(token.replace("ё", "е"))
+    return _RU_COLOURS[match.group(1)] if match else token
+
+
+# "128 ГБ" (DNS titles) and "128GB" (catalogue models) are one token: "128gb".
+_CAPACITY = re.compile(r"(?<![\w.])(\d+)\s*(гб|gb|тб|tb)(?![\w])")
+_CAPACITY_UNIT = {"гб": "gb", "gb": "gb", "тб": "tb", "tb": "tb"}
+
+
 def normalize_text(text: str | None) -> str:
-    """Lower-cased alphanumeric tokens joined by single spaces."""
-    return " ".join(_NON_ALNUM.sub(" ", (text or "").lower()).split())
+    """Lower-cased alphanumeric tokens joined by single spaces (Russian colours in English,
+    capacities as one token)."""
+    lowered = _CAPACITY.sub(lambda m: m.group(1) + _CAPACITY_UNIT[m.group(2)], (text or "").lower())
+    return " ".join(_english_colour(t) for t in _NON_ALNUM.sub(" ", lowered).split())
 
 
 def model_key(brand: str | None, model: str | None) -> str:
@@ -283,7 +310,9 @@ class Normalizer:
             known = self._mpn_index()
             for token in re.findall(r"[A-Za-z0-9][A-Za-z0-9\-_/.]{4,}", title):
                 candidate = normalize_mpn(token)
-                if candidate in known:
+                # "SE-224-XTS" inside "SE-224-XTS ARGB" is the model name, not a part number:
+                # the words decide which variant it is (below).
+                if candidate in known and candidate not in self._model_like_mpns:
                     return known[candidate], "mpn"
         store_text = f"{brand or ''} {model or ''} {title}"
         # The title names its own part number and it is not ours: by model words alone
@@ -388,11 +417,20 @@ class Normalizer:
 
     def _mpn_index(self) -> dict[str, int]:
         if self._by_mpn is None:
-            rows = self.db.execute(select(Component.mpn, Component.mpn_normalized, Component.id)).all()
+            rows = self.db.execute(
+                select(Component.mpn, Component.mpn_normalized, Component.model, Component.id)
+            ).all()
             self._by_mpn = {r.mpn_normalized: r.id for r in rows if r.mpn_normalized}
             for r in rows:
                 for alias in mpn_aliases(r.mpn)[1:]:
                     self._by_mpn.setdefault(alias, r.id)  # an exact MPN of another part wins
+            # "MPNs" that are just the start of the model name ("SE-224-XTS" of "SE-224-XTS
+            # Black"): found inside a store title they say nothing about the variant.
+            self._model_like_mpns = {
+                r.mpn_normalized
+                for r in rows
+                if r.mpn_normalized and normalize_mpn(r.model).startswith(r.mpn_normalized)
+            }
         return self._by_mpn
 
     def normalize(self, raw: RawOffer) -> NormalizedOffer:

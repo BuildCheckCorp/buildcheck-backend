@@ -78,6 +78,13 @@ class CitilinkParser(BaseParser):
                 offers.append(offer)
         return offers
 
+    def found_nothing(self, html: str, url: str) -> bool:
+        """The search answered with cards, but none of them is usable: only out-of-stock
+        products without a title or price (seen 2026-11-28: "MSI MPG B650I EDGE WIFI" ->
+        one "Нет в наличии" card of another board). A definite answer, not a throttled page."""
+        soup = BeautifulSoup(html, "lxml")
+        return soup.find(attrs={"data-meta-name": "SnippetProductVerticalLayout"}) is not None
+
     def _parse_card(self, card: Tag) -> RawOffer | None:
         link = card.find("a", href=re.compile(r"^/product/"))
         if not link:

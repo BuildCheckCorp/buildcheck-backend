@@ -22,6 +22,7 @@ from app.config import Settings
 from app.models import Offer, ParserError, ParserRun
 from parsers.base import BaseParser, ParserBlocked
 from parsers.citilink.parser import CitilinkParser, split_title
+from parsers.dns.listing import parse_product_page, search_url
 from parsers.dns.parser import DnsParser, clean_title
 from parsers.http import Fetcher, FetchError, FetchResult, RobotsDisallowed
 from parsers.normalizer import (
@@ -32,6 +33,7 @@ from parsers.normalizer import (
     model_key,
     normalize_mpn,
     parse_price,
+    search_query,
 )
 from parsers.regard.parser import RegardParser, vendor_codes
 from parsers.registry import PARSERS, get_parser
@@ -163,6 +165,28 @@ def test_intel_order_code_matches_the_catalogue_mpn_with_s_spec(db, make_compone
         normalizer.find_component("BX8071512700K", None, None, "Intel Core i7 - 12700K BOX [BX8071512700K]")
         is None
     )
+
+
+def test_store_titles_in_russian_match_the_catalogue(db, make_component) -> None:
+    """Titles seen on DNS product pages (2026-11-28) against catalogue entries from the import."""
+    case_black = make_component(
+        "case", brand="ARDOR GAMING", model="Crystal CM2 Black", mpn="Crystal CM2 Black"
+    )
+    case_white = make_component(
+        "case", brand="ARDOR GAMING", model="Crystal CM2 White", mpn="Crystal CM2 White"
+    )
+    ssd = make_component("storage", brand="DEXP", model="R100 128GB", mpn="R100 128GB")
+    argb = make_component(
+        "cooler", brand="ID-COOLING", model="SE-224-XTS ARGB Black", mpn="SE-224-XTS ARGB Black"
+    )
+    plain = make_component("cooler", brand="ID-COOLING", model="SE-224-XTS Black", mpn="SE-224-XTS")
+    normalizer = Normalizer(db)
+    find = lambda title: normalizer.find_component(None, None, None, title)  # noqa: E731
+    assert find("Корпус ARDOR GAMING Crystal CM2 черный") == (case_black.id, "model")
+    assert find("Корпус ARDOR GAMING Crystal CM2 белый") == (case_white.id, "model")
+    assert find('128 ГБ 2.5" SATA накопитель DEXP R100') == (ssd.id, "model")
+    assert find("Кулер для процессора ID-COOLING SE-224-XTS ARGB черный")[0] == argb.id
+    assert find("Кулер для процессора ID-COOLING SE-224-XTS черный")[0] == plain.id
 
 
 def test_normalizer_falls_back_to_brand_and_model(db, make_component) -> None:
@@ -372,6 +396,76 @@ def test_dns_sold_out_card_marks_real_price_out_of_stock(db, make_component) -> 
     assert offers[real.id].in_stock is False and offers[real.id].price == Decimal("15000.00")
     # a demo price is left alone: it must not become a "real" out-of-stock price
     assert offers[demo.id].is_demo is True and offers[demo.id].in_stock is True
+
+
+def test_citilink_search_with_only_sold_out_cards_is_a_definite_miss(db, make_component) -> None:
+    """Seen 2026-11-28: the search for one board shows a single "Нет в наличии" card of
+    another board, without a title or price. Not a throttled page: no second try."""
+    board = make_component("motherboard", brand="MSI", model="MPG B650I EDGE WIFI", prices={})
+    html = (
+        '<div data-meta-name="SnippetProductVerticalLayout" data-meta-product-id="2120354">'
+        '<div data-meta-name="BadgesWrapper"><span>Нет в наличии</span></div>'
+        '<a href="/product/materinskaya-plata-msi-mpg-b850i-edge-ti-wifi-2120354/"><img alt=""></a>'
+        "</div>"
+    )
+    parser = CitilinkParser(db, fetcher=FakeFetcher(default=page(html)))
+    assert parser.parse(html, "https://www.citilink.ru/search/?text=x") == []
+    assert parser.found_nothing(html, "https://www.citilink.ru/search/?text=x") is True
+    assert (
+        parser.found_nothing("<html><body></body></html>", "https://www.citilink.ru/search/?text=x") is False
+    )
+
+    run = parser.run()
+    assert run.errors_count == 0
+    assert parser.fetcher.requested.count(parser.fetcher.requested[0]) == 1  # not retried
+    from app.models import StoreSearch
+
+    assert db.get(StoreSearch, (board.id, "citilink")).found is False
+
+
+def _dns_product_page(slug: str, name: str, buy: str) -> str:
+    """Product page markup (2026-11-28): a DNS search with one result redirects there."""
+    return (
+        f'<html><head><link rel="canonical" href="https://www.dns-shop.ru/product/{slug}/"></head><body>'
+        f'<h1 class="product-card-top__title" data-product-title="">{name}</h1>'
+        '<div class="product-card-top__code">Код товара: 4857821</div>'
+        f'<div class="product-card-top__buy">{buy}</div></body></html>'
+    )
+
+
+def test_dns_search_that_opened_the_product_page(db, make_component) -> None:
+    ssd = make_component("storage", brand="Apacer", model="AS350X 512GB", mpn="AP512GAS350XR-1", prices={})
+    psu = make_component(
+        "psu", brand="be quiet!", model="Pure Power 12 M 850W", mpn="BN344", prices={"dns": 11000}
+    )
+    in_stock = _dns_product_page(
+        "478b9f9d0183d763/512-gb-25-sata-nakopitel-apacer-as350x-ap512gas350xr-1",
+        '512 ГБ 2.5" SATA накопитель Apacer AS350X [AP512GAS350XR-1]',
+        '<div class="product-buy product-buy_one-line"><div class="product-buy__price-wrap">'
+        '<div class="product-buy__price">7 099&nbsp;₽</div></div></div>'
+        '<div class="order-avail-wrap order-avail-wrap_main">В наличии в 4 магазинах</div>',
+    )
+    stopped = _dns_product_page(
+        "12a40662de7bed20/blok-pitania-be-quiet-pure-power-12-m-fm-bn344-cernyj",
+        "Блок питания be quiet! PURE POWER 12 M FM [BN344] черный",
+        '<div class="product-buy__price-wrap product-buy__price-wrap_not-avail">Продажи прекращены</div>',
+    )
+    card = parse_product_page(in_stock)
+    assert card is not None and card.price == "7 099\xa0₽" and card.in_stock and card.code == "4857821"
+    assert card.url.endswith("/512-gb-25-sata-nakopitel-apacer-as350x-ap512gas350xr-1/")
+    assert parse_product_page(stopped).sold_out is True
+    assert parse_product_page("<html><body><div class='catalog-product'></div></body></html>") is None
+
+    ssd_url, psu_url = (search_url(search_query(c.brand, c.model)) for c in (ssd, psu))
+    fetcher = FakeFetcher({ssd_url: page(in_stock), psu_url: page(stopped)}, default=page("<html></html>"))
+    run = DnsParser(db, fetcher=fetcher).run()
+    assert run.errors_count == 0
+    db.expire_all()
+    offers = {o.component_id: o for o in db.scalars(select(Offer).where(Offer.store == "dns"))}
+    assert offers[ssd.id].price == Decimal("7099.00") and offers[ssd.id].in_stock is True
+    assert offers[ssd.id].url == card.url
+    # "Продажи прекращены": the last real price stays, marked out of stock
+    assert offers[psu.id].price == Decimal("11000.00") and offers[psu.id].in_stock is False
 
 
 def _dns_card(slug: str, name: str, specs: str, price: str) -> str:

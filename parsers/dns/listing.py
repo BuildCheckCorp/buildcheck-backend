@@ -35,6 +35,8 @@ CATEGORY_PATHS = [
 ]
 
 CARD_SELECTOR = "div.catalog-product"
+# The buy block of a product page (see parse_product_page).
+PRODUCT_BUY_SELECTOR = ".product-card-top__buy"
 
 _SPECS_IN_BRACKETS = re.compile(r"\s*\[[^\[\]]*\]\s*$")
 _UNAVAILABLE = ("нет в наличии", "товара нет", "снят с продажи", "ожидается")
@@ -100,6 +102,55 @@ def _parse_card(node: Tag) -> DnsCard | None:
         price=price_text,
         in_stock=in_stock,
         code=node.get("data-code") or None,
+        sold_out=sold_out,
+    )
+
+
+def parse_product_page(html: str) -> DnsCard | None:
+    """The product page itself: a search with a single result redirects there.
+
+    Markup checked on 167 real pages on 2026-11-28:
+      link[rel=canonical]                    - the product URL
+      h1.product-card-top__title             - "512 ГБ 2.5" SATA накопитель Apacer AS350X [AP512GAS350XR-1]"
+      .product-card-top__buy
+        .product-buy__price                  - "7 099 ₽"
+        .product-buy__price-wrap_not-avail   - "Продажи прекращены" (instead of the price)
+        .order-avail-wrap                    - "В наличии в 4 магазинах"
+      .product-card-top__code                - "Код товара: 4857821"
+    """
+    soup = BeautifulSoup(html, "lxml")
+    heading = soup.select_one("h1.product-card-top__title")
+    canonical = soup.select_one("link[rel=canonical]")
+    buy = soup.select_one(PRODUCT_BUY_SELECTOR)
+    if (
+        heading is None
+        or buy is None
+        or canonical is None
+        or "/product/" not in (canonical.get("href") or "")
+    ):
+        return None
+    price_text = None
+    price_node = buy.select_one(".product-buy__price")
+    if price_node:
+        for old in price_node.select(".product-buy__prev"):
+            old.extract()
+        price_text = price_node.get_text(" ", strip=True) or None
+    availability = (buy.select_one(".order-avail-wrap") or buy).get_text(" ", strip=True).lower()
+    in_stock = price_text is not None and not any(marker in availability for marker in _UNAVAILABLE)
+    sold_out = price_node is None and buy.select_one(".product-buy__price-wrap_not-avail") is not None
+    name = heading.get_text(" ", strip=True)
+    title = clean_title(name)
+    model_ref = next((g.strip() for g in _BRACKET_GROUP.findall(name) if g.strip() and "," not in g), None)
+    if model_ref and f"[{model_ref}]" not in title:
+        title = f"{title} [{model_ref}]"
+    code_node = soup.select_one(".product-card-top__code")
+    code = re.sub(r"\D", "", code_node.get_text()) if code_node else ""
+    return DnsCard(
+        url=urljoin(BASE_URL, canonical["href"]),
+        title=title,
+        price=price_text,
+        in_stock=in_stock,
+        code=code or None,
         sold_out=sold_out,
     )
 
