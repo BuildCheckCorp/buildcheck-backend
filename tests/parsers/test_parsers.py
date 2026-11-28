@@ -847,3 +847,44 @@ def test_scheduler_executes_admin_queued_run_and_recovers(db, client, admin_head
     assert scheduler.recover_interrupted() == 1
     db.expire_all()
     assert db.scalar(select(ParserRun).where(ParserRun.store == "dns")).status == "failed"
+
+
+def test_scheduler_runs_stores_in_parallel_and_one_store_in_turn(db) -> None:
+    import threading
+
+    from app.db import SessionLocal
+
+    # Three stores meet at the barrier only if their runs overlap in time.
+    barrier = threading.Barrier(3, timeout=10)
+    lock = threading.Lock()
+    running: dict[str, int] = {}
+    overlaps: list[str] = []
+
+    def make(store_name: str) -> type[BaseParser]:
+        class Meeting(TwoPageParser):
+            store = store_name
+
+            def run(self, run=None, trigger="manual"):
+                with lock:
+                    running[self.store] = running.get(self.store, 0) + 1
+                    if running[self.store] > 1:
+                        overlaps.append(self.store)
+                if run.trigger == "schedule":
+                    barrier.wait()
+                with lock:
+                    running[self.store] -= 1
+                run.status = "success"
+                self.db.commit()
+                return run
+
+        return Meeting
+
+    scheduler = ParserScheduler(SessionLocal, {s: make(s) for s in ("dns", "citilink", "regard")})
+    assert len(scheduler.enqueue_all()) == 3
+    db.add_all([ParserRun(store="dns", status="queued", trigger="manual") for _ in range(2)])
+    db.commit()
+
+    assert scheduler.process_queue() == 5
+    assert overlaps == []  # the second and third DNS runs waited for the first one
+    db.expire_all()
+    assert {r.status for r in db.scalars(select(ParserRun))} == {"success"}

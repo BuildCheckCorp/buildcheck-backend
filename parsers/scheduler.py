@@ -2,14 +2,15 @@
 
 Started by `docker-entrypoint.sh parser-worker`. The API never runs parsers
 itself: it inserts `parser_runs` rows with status "queued", and this process
-picks them up. Each store runs in isolation, so a failure of one parser does
-not affect the others.
+picks them up. Each store runs in isolation, in its own thread, in parallel with
+the other stores, so a failure of one parser does not affect the others.
 """
 
 from __future__ import annotations
 
 import logging
 from collections.abc import Callable
+from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from datetime import UTC, datetime, timedelta
 
 from apscheduler.schedulers.blocking import BlockingScheduler
@@ -28,8 +29,9 @@ log = logging.getLogger("parsers.scheduler")
 POLL_SECONDS = 5
 # parser_runs.trigger of a catalogue import from DNS (app.services.admin queues it).
 CATALOG_TRIGGER = "catalog"
-# A full store update takes minutes; anything "running" this long is dead.
-STALE_AFTER = timedelta(hours=2)
+# A store update of 300 searches takes about an hour (Regard with its 429 pauses longer);
+# anything "running" this long is dead.
+STALE_AFTER = timedelta(hours=6)
 
 
 class ParserScheduler:
@@ -92,26 +94,55 @@ class ParserScheduler:
             return len(stuck)
 
     def process_queue(self) -> int:
-        """Execute all queued runs, oldest first. Returns the number of runs executed."""
+        """Execute all queued runs; returns the number of runs executed.
+
+        Stores run in parallel, one thread each (every run has its own session, fetcher
+        and browser); the runs of one store go one after another, oldest first. A DNS
+        catalogue import counts as a DNS run. Returns when the queue is empty and every
+        started run has finished.
+        """
         self.close_stale_runs()
         executed = 0
-        while True:
-            with self.session_factory() as db:
-                # Claim the run atomically so that a second worker cannot take it too.
-                run = db.scalar(
-                    select(ParserRun)
-                    .where(ParserRun.status == "queued")
-                    .order_by(ParserRun.id)
-                    .limit(1)
-                    .with_for_update(skip_locked=True)
-                )
-                if run is None:
+        active: dict[Future[None], str] = {}
+        with ThreadPoolExecutor(max_workers=max(1, len(self.parsers)), thread_name_prefix="parser") as pool:
+            while True:
+                for run_id, store in self._claim(busy=set(active.values())):
+                    active[pool.submit(self._execute_claimed, run_id)] = store
+                if not active:
                     return executed
+                done, _ = wait(active, return_when=FIRST_COMPLETED)
+                for future in done:
+                    store = active.pop(future)
+                    if future.exception() is not None:  # database down: close_stale_runs() cleans up
+                        log.error("run of %s failed: %r", store, future.exception())
+                    executed += 1
+
+    def _claim(self, busy: set[str]) -> list[tuple[int, str]]:
+        """Mark the oldest queued run of every store not in `busy` as running."""
+        with self.session_factory() as db:
+            # Lock the rows so that a second worker cannot take the same runs.
+            queued = db.scalars(
+                select(ParserRun)
+                .where(ParserRun.status == "queued")
+                .order_by(ParserRun.id)
+                .with_for_update(skip_locked=True)
+            ).all()
+            claimed: list[tuple[int, str]] = []
+            for run in queued:
+                if run.store in busy:
+                    continue
+                busy.add(run.store)
                 run.status = "running"
                 run.started_at = datetime.now(UTC)
-                db.commit()
+                claimed.append((run.id, run.store))
+            db.commit()
+            return claimed
+
+    def _execute_claimed(self, run_id: int) -> None:
+        with self.session_factory() as db:
+            run = db.get(ParserRun, run_id)
+            if run is not None:
                 self.execute(db, run)
-                executed += 1
 
     def execute(self, db: Session, run: ParserRun) -> ParserRun:
         """Run one store's parser; any failure ends up in the journal, never propagates."""
