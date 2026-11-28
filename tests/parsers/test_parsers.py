@@ -455,6 +455,15 @@ def test_dns_search_that_opened_the_product_page(db, make_component) -> None:
     assert card.url.endswith("/512-gb-25-sata-nakopitel-apacer-as350x-ap512gas350xr-1/")
     assert parse_product_page(stopped).sold_out is True
     assert parse_product_page("<html><body><div class='catalog-product'></div></body></html>") is None
+    # A discounted product page shows the old price in span.product-buy__price-max.
+    discounted = _dns_product_page(
+        "36202d76ea40ed20/512-gb-m2-nvme-nakopitel-apacer-as2280q4u-ap512gas2280q4u-1",
+        "512 ГБ M.2 NVMe накопитель Apacer AS2280Q4U [AP512GAS2280Q4U-1]",
+        '<div class="product-buy__price-wrap product-buy__price-wrap_interactive">'
+        '<div class="product-buy__price product-buy__price_active">9 099&nbsp;₽'
+        '<span class="product-buy__price-max">11 999</span></div></div>',
+    )
+    assert parse_product_page(discounted).price == "9 099\xa0₽"
 
     ssd_url, psu_url = (search_url(search_query(c.brand, c.model)) for c in (ssd, psu))
     fetcher = FakeFetcher({ssd_url: page(in_stock), psu_url: page(stopped)}, default=page("<html></html>"))

@@ -39,6 +39,9 @@ CARD_SELECTOR = "div.catalog-product"
 PRODUCT_BUY_SELECTOR = ".product-card-top__buy"
 
 _SPECS_IN_BRACKETS = re.compile(r"\s*\[[^\[\]]*\]\s*$")
+# The crossed-out old price inside .product-buy__price: .product-buy__prev in listings,
+# span.product-buy__price-max ("9 099 ₽ <span>11 999</span>") on product pages (2026-11-28).
+_OLD_PRICE = ".product-buy__prev, .product-buy__price-max"
 _UNAVAILABLE = ("нет в наличии", "товара нет", "снят с продажи", "ожидается")
 _PAGE_PARAM = re.compile(r"[?&]p=(\d+)")
 _BRACKET_GROUP = re.compile(r"\[([^\[\]]+)\]")
@@ -80,7 +83,7 @@ def _parse_card(node: Tag) -> DnsCard | None:
     price_text = None
     price_node = node.select_one(".product-buy__price")
     if price_node:
-        for old in price_node.select(".product-buy__prev"):
+        for old in price_node.select(_OLD_PRICE):
             old.extract()
         price_text = price_node.get_text(" ", strip=True) or None
     availability = (node.select_one(".order-avail-wrap") or node).get_text(" ", strip=True).lower()
@@ -132,7 +135,7 @@ def parse_product_page(html: str) -> DnsCard | None:
     price_text = None
     price_node = buy.select_one(".product-buy__price")
     if price_node:
-        for old in price_node.select(".product-buy__prev"):
+        for old in price_node.select(_OLD_PRICE):
             old.extract()
         price_text = price_node.get_text(" ", strip=True) or None
     availability = (buy.select_one(".order-avail-wrap") or buy).get_text(" ", strip=True).lower()
