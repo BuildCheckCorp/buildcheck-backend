@@ -72,9 +72,30 @@ def list_components(
 
 
 @router.get("/components/facets", response_model=FacetsOut)
-def component_facets(services: ServicesDep, category: CategoryCode | None = None) -> FacetsOut:
-    """Values available for the catalogue filters."""
-    return services.catalog.facets(category)
+def component_facets(
+    services: ServicesDep,
+    category: CategoryCode | None = None,
+    q: Annotated[str | None, Query(max_length=100)] = None,
+    brand: Annotated[list[str] | None, Query(description="Repeatable")] = None,
+    price_min: Annotated[float | None, Query(ge=0)] = None,
+    price_max: Annotated[float | None, Query(ge=0)] = None,
+    in_stock: bool = False,
+    spec: Annotated[list[str] | None, Query(description="Same format as in /components")] = None,
+) -> FacetsOut:
+    """Values available for the catalogue filters.
+
+    Takes the same filters as `/components`; the counts reflect them (each group ignores its own
+    selection), the values and the price range do not.
+    """
+    return services.catalog.facets(
+        category,
+        q=q,
+        brands=brand,
+        price_min=price_min,
+        price_max=price_max,
+        in_stock=in_stock,
+        spec_filters=parse_spec_filters(spec or []),
+    )
 
 
 @router.get("/components/{component_id}", response_model=ComponentOut)

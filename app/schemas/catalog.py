@@ -52,10 +52,12 @@ class SpecFacet(BaseModel):
     key: str
     label: str
     values: list[str]
+    counts: dict[str, int] = Field(description="Matching components per value, other filters applied")
 
 
 class FacetsOut(BaseModel):
     brands: list[str]
+    brand_counts: dict[str, int] = Field(description="Matching components per brand, other filters applied")
     price_min: float | None
     price_max: float | None
     specs: list[SpecFacet]

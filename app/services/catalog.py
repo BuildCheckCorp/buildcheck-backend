@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections import Counter
 from typing import Any
 
 from sqlalchemy import Select, and_, func, or_, select
@@ -123,8 +124,10 @@ class CatalogService:
         conditions += [field.contains([c]) for c in candidates]
         return or_(*conditions)
 
-    def search(
+    def _filtered(
         self,
+        stmt: Select,
+        prices,
         *,
         category: str | None = None,
         q: str | None = None,
@@ -133,14 +136,8 @@ class CatalogService:
         price_max: float | None = None,
         in_stock: bool = False,
         spec_filters: dict[str, list[str]] | None = None,
-        sort: str = "price_asc",
-        page: int = 1,
-        page_size: int = 24,
-    ) -> tuple[list[Component], int]:
-        """Filtered, sorted page of components and the total number of matches."""
-        prices = self._min_price_subquery()
-        stmt: Select = select(Component).outerjoin(prices, prices.c.component_id == Component.id)
-
+    ) -> Select:
+        """Catalogue filters applied to a statement already joined with `prices`."""
         if category:
             stmt = stmt.where(Component.category == category)
         if q and q.strip():
@@ -164,6 +161,35 @@ class CatalogService:
         for key, values in (spec_filters or {}).items():
             # values of one key are alternatives, different keys must all match
             stmt = stmt.where(and_(or_(*[self._spec_condition(key, v) for v in values])))
+        return stmt
+
+    def search(
+        self,
+        *,
+        category: str | None = None,
+        q: str | None = None,
+        brands: list[str] | None = None,
+        price_min: float | None = None,
+        price_max: float | None = None,
+        in_stock: bool = False,
+        spec_filters: dict[str, list[str]] | None = None,
+        sort: str = "price_asc",
+        page: int = 1,
+        page_size: int = 24,
+    ) -> tuple[list[Component], int]:
+        """Filtered, sorted page of components and the total number of matches."""
+        prices = self._min_price_subquery()
+        stmt = self._filtered(
+            select(Component).outerjoin(prices, prices.c.component_id == Component.id),
+            prices,
+            category=category,
+            q=q,
+            brands=brands,
+            price_min=price_min,
+            price_max=price_max,
+            in_stock=in_stock,
+            spec_filters=spec_filters,
+        )
 
         total = self.db.scalar(select(func.count()).select_from(stmt.subquery())) or 0
 
@@ -177,31 +203,72 @@ class CatalogService:
         stmt = stmt.options(selectinload(Component.offers)).limit(page_size).offset((page - 1) * page_size)
         return list(self.db.scalars(stmt)), total
 
-    def facets(self, category: str | None = None) -> FacetsOut:
-        """Values available for filtering: brands, price range and spec values."""
-        prices = self._min_price_subquery()
-        stmt = select(Component.brand, Component.specs, prices.c.min_price).outerjoin(
-            prices, prices.c.component_id == Component.id
-        )
-        if category:
-            stmt = stmt.where(Component.category == category)
-        rows = self.db.execute(stmt).all()
+    @staticmethod
+    def _spec_values(specs: dict[str, Any] | None, key: str) -> set[str]:
+        raw = (specs or {}).get(key)
+        if raw is None:
+            return set()
+        return {str(v) for v in (raw if isinstance(raw, list) else [raw])}
 
-        brands = sorted({r.brand for r in rows}, key=str.lower)
-        known_prices = [float(r.min_price) for r in rows if r.min_price is not None]
+    def facets(
+        self,
+        category: str | None = None,
+        *,
+        q: str | None = None,
+        brands: list[str] | None = None,
+        price_min: float | None = None,
+        price_max: float | None = None,
+        in_stock: bool = False,
+        spec_filters: dict[str, list[str]] | None = None,
+    ) -> FacetsOut:
+        """Values available for filtering: brands, price range and spec values.
+
+        Values and the price range cover the whole category. Counts follow the other selected
+        filters: a group's count ignores that group's own selection (so a second brand can still
+        be added), the way online-store filters behave.
+        """
+        prices = self._min_price_subquery()
+        spec_filters = spec_filters or {}
+        filters: dict[str, Any] = {
+            "q": q,
+            "brands": brands,
+            "price_min": price_min,
+            "price_max": price_max,
+            "in_stock": in_stock,
+            "spec_filters": spec_filters,
+        }
+
+        def rows(**override: Any) -> list[Any]:
+            stmt = select(Component.brand, Component.specs, prices.c.min_price).outerjoin(
+                prices, prices.c.component_id == Component.id
+            )
+            return list(self.db.execute(self._filtered(stmt, prices, category=category, **override)).all())
+
+        everything = rows()
+        brand_rows = rows(**{**filters, "brands": None})
+        brand_counts = Counter(r.brand for r in brand_rows)
+        brand_names = sorted({r.brand for r in everything}, key=str.lower)
+        known_prices = [float(r.min_price) for r in everything if r.min_price is not None]
+
         spec_facets: list[SpecFacet] = []
         for key, label in FACET_FIELDS.get(category or "", []):
             values: set[str] = set()
-            for r in rows:
-                raw = (r.specs or {}).get(key)
-                if raw is None:
-                    continue
-                for v in raw if isinstance(raw, list) else [raw]:
-                    values.add(str(v))
-            if values:
-                spec_facets.append(SpecFacet(key=key, label=label, values=sorted(values, key=_sort_key)))
+            for r in everything:
+                values |= self._spec_values(r.specs, key)
+            if not values:
+                continue
+            others = {k: v for k, v in spec_filters.items() if k != key}
+            counts: Counter[str] = Counter()
+            for r in rows(**{**filters, "spec_filters": others}):
+                # a list spec (e.g. supported sockets) counts the component once per distinct value
+                counts.update(self._spec_values(r.specs, key))
+            ordered = sorted(values, key=_sort_key)
+            spec_facets.append(
+                SpecFacet(key=key, label=label, values=ordered, counts={v: counts.get(v, 0) for v in ordered})
+            )
         return FacetsOut(
-            brands=brands,
+            brands=brand_names,
+            brand_counts={b: brand_counts.get(b, 0) for b in brand_names},
             price_min=min(known_prices) if known_prices else None,
             price_max=max(known_prices) if known_prices else None,
             specs=spec_facets,

@@ -117,15 +117,54 @@ def test_pagination(client, make_component) -> None:
 
 def test_facets(client, make_component) -> None:
     make_component("cpu", brand="AMD", socket="AM5", prices={"dns": 20000})
+    make_component("cpu", brand="AMD", socket="AM5", mem_type="DDR5", prices={"dns": 25000})
     make_component("cpu", brand="Intel", socket="LGA1700", mem_type=["DDR4", "DDR5"], prices={"dns": 35000})
     make_component("gpu", brand="MSI")
     body = client.get("/api/components/facets", params={"category": "cpu"}).json()
     assert body["brands"] == ["AMD", "Intel"]
+    assert body["brand_counts"] == {"AMD": 2, "Intel": 1}
     assert body["price_min"] == 20000 and body["price_max"] == 35000
     by_key = {f["key"]: f for f in body["specs"]}
     assert by_key["socket"]["values"] == ["AM5", "LGA1700"]
+    assert by_key["socket"]["counts"] == {"AM5": 2, "LGA1700": 1}
     assert by_key["socket"]["label"] == "Сокет"
     assert by_key["mem_type"]["values"] == ["DDR4", "DDR5"]
+    # a list spec counts the component under each of its values
+    assert by_key["mem_type"]["counts"] == {"DDR4": 1, "DDR5": 3}
+    # without a category: brands of every category
+    assert client.get("/api/components/facets").json()["brand_counts"] == {"AMD": 2, "Intel": 1, "MSI": 1}
+
+
+def test_facet_counts_follow_other_filters(client, make_component) -> None:
+    for _ in range(3):
+        make_component("gpu", brand="KFA2", vram_gb=8)
+    make_component("gpu", brand="KFA2", vram_gb=16)
+    for _ in range(2):
+        make_component("gpu", brand="MSI", vram_gb=16)
+
+    def facets(**params):
+        body = client.get("/api/components/facets", params={"category": "gpu", **params}).json()
+        return body["brand_counts"], {f["key"]: f for f in body["specs"]}["vram_gb"]
+
+    brands, vram = facets()
+    assert brands == {"KFA2": 4, "MSI": 2}
+    assert vram["counts"] == {"8": 3, "16": 3}
+
+    # a brand selected: brand counts stay whole, memory counts are for that brand
+    brands, vram = facets(brand="KFA2")
+    assert brands == {"KFA2": 4, "MSI": 2}
+    assert vram["values"] == ["8", "16"] and vram["counts"] == {"8": 3, "16": 1}
+
+    # memory selected: brand counts narrow, memory counts stay whole
+    brands, vram = facets(spec="vram_gb:16")
+    assert brands == {"KFA2": 1, "MSI": 2}
+    assert vram["counts"] == {"8": 3, "16": 3}
+
+    # both, plus a value that leaves a brand empty: it stays listed with 0
+    brands, vram = facets(brand="MSI", spec="vram_gb:8")
+    assert brands == {"KFA2": 3, "MSI": 0}
+    assert vram["counts"] == {"8": 0, "16": 2}
+    assert client.get("/api/components/facets", params={"spec": "broken"}).status_code == 422
 
 
 def test_regard_price_is_an_ordinary_store_price(client, make_component) -> None:
