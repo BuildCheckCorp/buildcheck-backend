@@ -1,0 +1,60 @@
+# Checks every push to main and every version tag:
+#   lint (ruff), migrations, tests with coverage on a throwaway PostgreSQL,
+#   and a build of the production Docker image.
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: buildcheck
+          POSTGRES_PASSWORD: buildcheck
+          POSTGRES_DB: buildcheck_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U buildcheck -d buildcheck_test"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 30
+    env:
+      # Same values as docker-compose.test.yml, but the database is on localhost.
+      DATABASE_URL: postgresql+psycopg://buildcheck:buildcheck@localhost:5432/buildcheck_test
+      JWT_SECRET: test-secret-test-secret-test-secret
+      SEED_ON_START: "false"
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: true
+
+      - name: Install dependencies (uv.lock, with the dev group)
+        run: uv sync --locked
+
+      - name: Lint (ruff)
+        run: uv run --frozen ruff check app parsers tests
+
+      - name: Apply migrations
+        run: uv run --frozen alembic upgrade head
+
+      - name: Tests with coverage
+        run: uv run --frozen pytest -q --cov=app --cov=parsers --cov-report=term
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Build the production image
+        run: docker build -t buildcheck-backend:ci .
