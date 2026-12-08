@@ -1,12 +1,14 @@
 """Collect DNS prices on your own computer, in an ordinary visible browser window.
 
-Why this exists: dns-shop.ru answers 401/403 to headless browsers running on a
-server, so parsers/dns/parser.py cannot work from Docker. This script runs on a
-home computer and opens a visible window of its own Chromium (Playwright's
+A fallback: dns-shop.ru answers automated clients with an anti-bot challenge.
+parsers/dns/parser.py passes it with Obscura and its stealth evasions; if DNS
+starts blocking that browser, this script collects the prices instead. It runs on
+a home computer and opens a visible window of its own Chromium (Playwright's
 build, downloaded into buildcheck-backend/.browsers - no browser of the user is
 used or required). It walks the DNS PC-component categories at human pace and
-writes a CSV price list for the regular price import (admin panel -> Парсеры ->
-Импорт цен, store "DNS", or `python -m parsers.feed dns file.csv`).
+writes a CSV price list for the regular price import (admin panel -> Управление ->
+Обновление цен -> Загрузка цен из файла, store "DNS", or
+`python -m parsers.feed dns file.csv`).
 
 If DNS shows a check, pass it yourself in the window (the script waits); if DNS
 blocks the browser, the script stops.

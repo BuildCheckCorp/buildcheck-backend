@@ -5,8 +5,9 @@ for the Russian market that checks part compatibility and compares prices from D
 Citilink and Regard.
 
 Python 3.12 · FastAPI · Pydantic v2 · SQLAlchemy 2 · Alembic · PostgreSQL 16 ·
-Requests + BeautifulSoup + Playwright · APScheduler. Dependencies are managed with
-[uv](https://docs.astral.sh/uv/): declared in `pyproject.toml`, pinned in `uv.lock`.
+Requests + BeautifulSoup + Playwright (driving the Obscura browser over CDP) · APScheduler.
+Dependencies are managed with [uv](https://docs.astral.sh/uv/): declared in
+`pyproject.toml`, pinned in `uv.lock`.
 
 One Docker image, two entrypoints:
 
@@ -23,8 +24,8 @@ The system is started from the sibling repository **buildcheck-infra**:
 cd ../buildcheck-infra && docker compose up --build
 ```
 
-API docs of a running stack: <https://localhost/api/docs>. The API guide and the
-architecture description live in `buildcheck-infra/docs`.
+API docs of a running stack: <https://localhost/api/docs>. The exported API contract
+is `buildcheck-infra/docs/openapi.json` (see "Common tasks").
 
 ## Layout
 
@@ -32,18 +33,21 @@ architecture description live in `buildcheck-infra/docs`.
 app/
   main.py, config.py, db.py, security.py, errors.py
   models/       ORM: users, refresh_tokens, categories, components, offers, builds,
-                build_items, compat_rules, parser_runs, parser_errors
+                build_items, compat_rules, parser_runs, parser_errors, store_searches
   schemas/      Pydantic models; specs.py = typed characteristics per category
   compat/       compatibility engine: base.py, engine.py, rules/ (25 rules)
   services/     users, catalog, prices, compat, builds, recommendations, admin
   api/          routers + dependencies + rate limiter
 parsers/        base.py, http.py, normalizer.py, registry.py, scheduler.py, run.py,
+                obscura.py + stealth.py (the browser), snapshots.py, feed.py (price files),
                 dns/, citilink/, regard/
-seed/           catalog/*.json (82 demo components), reference_builds.json, load.py
+seed/           catalog/*.json (82 demo components), reference_builds.json, load.py,
+                dns_catalog.json, examples/price-import-example.csv
                 (real components are added by parsers/dns/catalog_import.py, see below)
 alembic/        migrations (0002_regard_replaces_ozon: drops the old Ozon offers and runs,
-                offers.seller and trusted_sellers; store codes dns / citilink / regard)
-scripts/        export_openapi.py
+                offers.seller and trusted_sellers; store codes dns / citilink / regard;
+                0003_store_searches: journal of per-part store searches)
+scripts/        export_openapi.py, dns_collect.py (fallback DNS price collector, see below)
 tests/          pytest; fixtures/ = saved HTML pages for parser tests
 ```
 
@@ -71,15 +75,21 @@ What is covered:
 | `tests/test_configurator.py` | compatibility check, price table and totals, recommendations, response time |
 | `tests/test_builds.py` | build CRUD, items, replace, privacy between users, public links |
 | `tests/test_admin.py` | access control, parser queue and journal, rules, price import |
-| `tests/parsers/test_parsers.py` | normalizer, three store parsers on HTML fixtures, robots.txt, rate limit, scheduler |
+| `tests/test_health.py` | health check |
+| `tests/parsers/test_parsers.py` | normalizer, three store parsers on HTML fixtures, robots.txt, rate limit, page budget, scheduler |
+| `tests/parsers/test_search_queue.py` | search journal (`store_searches`) and the order of per-part searches |
+| `tests/parsers/test_feed.py` | price import from CSV / YML files |
+| `tests/parsers/test_snapshots.py` | unexpected store responses saved as HTML, their admin API |
+| `tests/parsers/test_stealth.py` | Obscura + stealth evasions (no real browser started) |
+| `tests/parsers/test_dns_catalog_import.py` | DNS characteristics → specs, the catalogue import run |
 | `tests/test_regressions.py` | defects found in code review |
 
 Parser tests never touch the network. Fixtures: `citilink/category_processory.html` is a
 real page reduced to the product grid; `regard/search_ryzen_5_5600.html` and
 `regard/search_nothing_found.html` are real Regard search pages (27.11) reduced to the
 `__NEXT_DATA__` listing state; `dns/blocked_403.html` is a real anti-bot response;
-`dns/catalog_processory.html` is synthetic (marked as such inside), because DNS refuses
-automated clients.
+`dns/catalog_processory.html` is synthetic (marked as such inside): it was written before
+the Obscura browser got through the DNS anti-bot check.
 
 ## Configuration
 
@@ -104,6 +114,7 @@ Environment variables (see `.env.example`):
 | `PARSER_CDP_URL` | empty | connect to an already running Obscura instead of starting one |
 | `PARSER_USER_AGENT` | empty | User-Agent override |
 | `PARSER_SCHEDULE_HOUR` / `_MINUTE` / `PARSER_TIMEZONE` | 4 / 0 / Europe/Moscow | daily update |
+| `PARSER_SNAPSHOT_DIR` | empty (compose: `/data/snapshots`) | unexpected store responses (429, captcha, anti-bot page, unparsable page) saved as HTML for the admin panel; empty = off |
 | `CATALOG_IMPORT_PAGES` | 3 | DNS listing pages per section for the catalogue import from the admin panel |
 
 ## Common tasks
@@ -158,10 +169,30 @@ loader validates the catalogue against it.
 
 `parsers/feed.py` (`FeedImporter`) loads a store's prices from a CSV or YML file through
 the same normalize → save pipeline as the parsers; the run appears in the journal with
-trigger `import`. Used for stores that block automated clients (DNS) when a price
-list is obtained legitimately. Admin API: `POST /api/admin/prices/import` (multipart:
+trigger `import`. A fallback for a store whose parser gets blocked: a price list obtained
+legitimately, or the CSV of `scripts/dns_collect.py` (see "DNS prices"). Admin API: `POST /api/admin/prices/import` (multipart:
 `store`, `file`, up to 10 MB). CLI: `python -m parsers.feed <store> <file>`. Format details
 are in the module docstring; an example is `seed/examples/price-import-example.csv`.
+
+## DNS prices
+
+DNS answers automated clients with a 401 anti-bot challenge. The parser passes it: the
+page is rendered in Obscura with the playwright-stealth evasions (`parsers/stealth.py`),
+and the nightly update gets real DNS prices like for the other stores. If DNS starts
+blocking that browser, the run ends `failed` with the reason in the journal and the last
+saved prices stay. The fallback is the host-side collector: it opens an ordinary visible
+Chromium window on your own computer (pass a check yourself if DNS shows one), walks the
+DNS category listings at ≥ 3 s per page and writes a CSV for the price import above.
+
+```bash
+uv sync --only-group collector
+uv run --no-sync python -m scripts.dns_collect --install-browser   # once: Chromium into .browsers
+uv run --no-sync python -m scripts.dns_collect --pages 2           # -> collected/dns-<date>.csv
+#   --only processory videokarty: some categories; --delay N: seconds between pages (>= 3)
+```
+
+Upload the file in the admin panel (Управление → Обновление цен → Загрузка цен из файла,
+store DNS) or run `python -m parsers.feed dns <file>`.
 
 ## Catalogue import from DNS
 
@@ -202,12 +233,20 @@ separate components sharing `variant_group` in the file. Added components are re
 
 ## Parser rules
 
+- every run searches the whole catalogue, one search per component, never searched and
+  longest-ago searched parts first (`PARSER_MAX_PAGES_PER_RUN=0`; a positive value caps a
+  run and the next one continues from there); the stores run in parallel, one thread each,
+  and a store never has two runs at once;
 - at most one request per `PARSER_DELAY_SECONDS` to a site; robots.txt is ignored unless
   `PARSER_RESPECT_ROBOTS=true`;
 - HTTP 429 is honoured: pause (`Retry-After`, default 30 s), longer interval, one retry;
 - only price, availability and link are stored — no descriptions, no images;
 - only new items are taken: `Normalizer.normalize` skips an offer marked as not new
   ("товар не новый") for every store and for file imports;
+- DNS and Citilink (`parsers/dns/`, `parsers/citilink/`): pages rendered in Obscura,
+  one search per catalogue component (DNS `/search/?q=`, Citilink `/search/?text=`), the
+  first results page only; with `PARSER_RESPECT_ROBOTS=true` DNS walks its category
+  listings instead (its robots.txt closes `/search/`);
 - Regard (`parsers/regard/parser.py`, plain HTTP, no browser): one search per catalogue
   component (`https://www.regard.ru/catalog?search=<brand model>`), stalest prices first;
   products are read from the Next.js state `<script id="__NEXT_DATA__">`
