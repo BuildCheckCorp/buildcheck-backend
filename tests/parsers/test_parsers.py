@@ -873,6 +873,15 @@ def test_run_respects_page_limit(db) -> None:
     assert len(fetcher.requested) == 2
 
 
+def test_run_has_no_page_limit_by_default(db) -> None:
+    """0 (the default) = no limit: every queued page is visited in one run."""
+    assert Settings.model_fields["parser_max_pages_per_run"].default == 0
+    for limit in (0, -1):
+        fetcher = FakeFetcher(default=page("X-1"))
+        TwoPageParser(db, fetcher=fetcher, settings=Settings(parser_max_pages_per_run=limit)).run()
+        assert fetcher.requested == [f"https://shop.test/{p}" for p in ("a", "b", "c")]
+
+
 def test_empty_page_is_reported(db) -> None:
     run = TwoPageParser(db, fetcher=FakeFetcher(default=page(""))).run()
     assert run.status == "failed"

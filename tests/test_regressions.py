@@ -15,7 +15,7 @@ from app.services.users import UserService
 from parsers.base import BaseParser
 from parsers.http import FetchResult
 from parsers.normalizer import RawOffer
-from parsers.scheduler import ParserScheduler
+from parsers.scheduler import STALE_AFTER, ParserScheduler
 
 # ---------- builds ----------
 
@@ -476,8 +476,10 @@ def test_best_offer_per_component_wins_not_the_last_one(db, make_component) -> N
 
 
 def test_stale_running_run_is_closed_and_does_not_block(db, client, admin_headers) -> None:
-    stuck = ParserRun(store="dns", status="running", started_at=datetime.now(UTC) - timedelta(hours=7))
-    alive = ParserRun(store="regard", status="running", started_at=datetime.now(UTC) - timedelta(minutes=5))
+    dead_since = datetime.now(UTC) - STALE_AFTER - timedelta(hours=1)
+    stuck = ParserRun(store="dns", status="running", started_at=dead_since)
+    # a whole-catalogue run of a throttled store goes on for hours and is not dead
+    alive = ParserRun(store="regard", status="running", started_at=datetime.now(UTC) - timedelta(hours=8))
     db.add_all([stuck, alive])
     db.commit()
 

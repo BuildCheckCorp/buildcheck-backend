@@ -303,8 +303,9 @@ class BaseParser(ABC):
         try:
             queue = list(self.start_urls())
             visited: set[str] = set()
-            max_pages = max(1, int(self.settings.parser_max_pages_per_run))
-            while queue and len(visited) < max_pages:
+            # 0 or less = no limit: the whole queue is gone through.
+            max_pages = int(self.settings.parser_max_pages_per_run)
+            while queue and (max_pages <= 0 or len(visited) < max_pages):
                 url = queue.pop(0)
                 if url in visited:
                     continue

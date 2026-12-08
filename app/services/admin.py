@@ -16,7 +16,7 @@ ACTIVE_STATUSES = ("queued", "running")
 # Runs that search the store part by part (a price file or a catalogue import does not).
 SEARCH_TRIGGERS = ("schedule", "manual")
 # Keep in sync with parsers.scheduler.STALE_AFTER.
-STALE_AFTER = timedelta(hours=6)
+STALE_AFTER = timedelta(hours=20)
 
 
 class AdminService:

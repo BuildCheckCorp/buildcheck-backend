@@ -30,9 +30,11 @@ log = logging.getLogger("parsers.scheduler")
 POLL_SECONDS = 5
 # parser_runs.trigger of a catalogue import from DNS (app.services.admin queues it).
 CATALOG_TRIGGER = "catalog"
-# A store update of 300 searches takes about an hour (Regard with its 429 pauses longer);
-# anything "running" this long is dead.
-STALE_AFTER = timedelta(hours=6)
+# A whole-catalogue update (~900 searches, 3 s apart) takes 1-3.5 hours (DNS and Citilink
+# render every page in the browser); Regard, slowed down by its 429 answers, up to about 8.
+# Anything "running" this long is dead; still shorter than a day, so a dead run never
+# holds its store past the next nightly update.
+STALE_AFTER = timedelta(hours=20)
 
 
 class ParserScheduler:

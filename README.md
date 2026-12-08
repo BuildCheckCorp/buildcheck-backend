@@ -98,7 +98,7 @@ Environment variables (see `.env.example`):
 | `PARSER_RESPECT_ROBOTS` | `false` | obey robots.txt (off: the stores' robots.txt close search pages, e.g. Regard `Disallow: *?search=*`) |
 | `PARSER_DELAY_SECONDS` | 3 | pause between requests to one site |
 | `PARSER_TIMEOUT_SECONDS` | 20 | page load timeout |
-| `PARSER_MAX_PAGES_PER_RUN` | 100 | page budget of one store update |
+| `PARSER_MAX_PAGES_PER_RUN` | 0 | page budget of one store update; 0 = no limit (the whole catalogue every night), a positive cap makes the next run continue with the parts searched longest ago |
 | `PARSER_USE_BROWSER` | `true` | render JS-driven stores in Obscura (with stealth evasions); off = plain HTTP (Regard always uses plain HTTP) |
 | `PARSER_OBSCURA_PATH` | `obscura` | Obscura binary the parser starts for each run (shipped in the image) |
 | `PARSER_CDP_URL` | empty | connect to an already running Obscura instead of starting one |
